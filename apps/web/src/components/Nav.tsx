@@ -196,15 +196,15 @@ export function BottomNav() {
               key={to}
               type="button"
               onClick={() => nav(to)}
-              className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 py-1.5 text-[0.625rem] font-semibold transition ${active ? 'text-white' : 'text-white/50'}`}
+              className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[0.6875rem] font-semibold max-[345px]:text-[0.625rem] transition active:bg-white/10 ${active ? 'text-white' : 'text-white/60'}`}
             >
-              <span className={`relative grid h-7 w-11 place-items-center rounded-full transition ${active ? 'bg-brand text-white shadow-sm' : ''}`}>
-                <Icon className="h-4 w-4" strokeWidth={active ? 2.4 : 1.9} />
+              <span className={`relative grid h-8 w-12 max-w-full place-items-center rounded-full transition ${active ? 'bg-brand text-white shadow-sm' : ''}`}>
+                <Icon className="h-[1.375rem] w-[1.375rem]" strokeWidth={active ? 2.3 : 1.9} />
                 {showDot && (
-                  <span className={`absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full ${sig.busy ? 'ip-signal-dot bg-emerald-400' : 'bg-emerald-500'}`} />
+                  <span className={`absolute right-1.5 top-0.5 h-1.5 w-1.5 rounded-full ${sig.busy ? 'ip-signal-dot bg-emerald-400' : 'bg-emerald-500'}`} />
                 )}
               </span>
-              <span className="truncate">{t(label)}</span>
+              <span className="max-w-full truncate">{t(label)}</span>
             </button>
           );
         })}

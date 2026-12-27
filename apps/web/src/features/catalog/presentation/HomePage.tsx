@@ -239,7 +239,7 @@ function HomeLiveMatches() {
           <span className="jl-live-dot h-2.5 w-2.5 rounded-full bg-red-500" />
           <h2 className="text-base font-extrabold tracking-tight text-white md:text-lg">{bn ? 'এখন লাইভ খেলা' : 'Live Matches Now'}</h2>
         </div>
-        <button type="button" onClick={() => nav('/live')} className="text-xs font-bold text-emerald-400 hover:underline">
+        <button type="button" onClick={() => nav('/live')} className="-my-2 -mr-2 px-2 py-3 text-xs font-bold text-emerald-400 hover:underline max-md:text-sm">
           {bn ? 'সব দেখুন →' : 'See all →'}
         </button>
       </div>
