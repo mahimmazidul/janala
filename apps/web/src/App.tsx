@@ -195,7 +195,7 @@ function Shell() {
         hidden={fullscreen || isTV() || loc.pathname.startsWith('/watch') || loc.pathname.startsWith('/live')}
       />
       <ThemePreviewBar />
-      <main className={fullscreen ? '' : 'pb-20 md:pb-0 md:pl-[4.75rem]'}>
+      <main className={fullscreen ? '' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-[4.75rem]'}>
         <Suspense
           fallback={<div data-page-loader><PageLoader /></div>}
         >
@@ -223,7 +223,7 @@ function Shell() {
       {toast && (
         <div
           key={toast.id}
-          className={`fixed bottom-20 left-1/2 z-[100] max-w-[88vw] -translate-x-1/2 truncate rounded-full px-4 py-2 text-xs font-semibold shadow-2xl ring-1 ring-white/15 backdrop-blur-xl md:bottom-6 ${
+          className={`fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-[100] max-w-[88vw] -translate-x-1/2 truncate rounded-full px-4 py-2 text-xs font-semibold shadow-2xl ring-1 ring-white/15 backdrop-blur-xl md:bottom-6 ${
             toast.kind === 'err' ? 'bg-red-600/95 text-white' : 'bg-zinc-900/95 text-zinc-100'
           }`}
         >
@@ -493,7 +493,7 @@ function UpdateBar() {
   const action = !nat ? L('Show now', 'এখনই দেখুন') : ready ? L('Install', 'ইনস্টল') : browser ? L('Try again', 'আবার চেষ্টা') : L('Update', 'আপডেট');
 
   return (
-    <Zone className="fixed bottom-24 left-1/2 z-40 w-[min(30rem,calc(100vw-1.5rem))] -translate-x-1/2 animate-toastIn overflow-hidden rounded-3xl bg-ink-900/95 shadow-2xl ring-1 ring-white/15 backdrop-blur md:bottom-6">
+    <Zone className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 z-40 w-[min(30rem,calc(100vw-1.5rem))] -translate-x-1/2 animate-toastIn overflow-hidden rounded-3xl bg-ink-900/95 shadow-2xl ring-1 ring-white/15 backdrop-blur md:bottom-6">
       <div className="flex items-start gap-3.5 p-4 pb-3">
         <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand to-red-800 shadow-lg shadow-brand/30">
           <svg viewBox="0 0 24 24" className="h-6 w-6 text-white" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

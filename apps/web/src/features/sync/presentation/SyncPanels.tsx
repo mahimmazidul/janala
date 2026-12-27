@@ -271,7 +271,7 @@ export function LinkDevicesCard() {
               {st.pairPin ? (
                 <F
                   onPress={() => copyText(st.pairPin, bn ? '৪ ডিজিট কোড' : '4-digit code', bn)}
-                  className="rounded-lg bg-white/10 px-2 py-1 text-xs font-bold text-white hover:bg-white/20"
+                  className="rounded-lg bg-white/10 px-2 py-1 text-xs font-bold text-white hover:bg-white/20 max-md:px-3 max-md:py-3"
                 >
                   {bn ? 'কপি' : 'Copy'}
                 </F>
@@ -279,9 +279,9 @@ export function LinkDevicesCard() {
               <F
                 title="Refresh code"
                 onPress={() => createPairPin(true)}
-                className="rounded-lg bg-white/10 p-1.5 text-white/80 hover:bg-white/20"
+                className="rounded-lg bg-white/10 p-1.5 text-white/80 hover:bg-white/20 max-md:p-3"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw className="h-3.5 w-3.5 max-md:h-4 max-md:w-4" />
               </F>
             </div>
           </div>
@@ -1113,7 +1113,7 @@ export function ThemePreviewBar() {
   if (st.previewLeft <= 0) return null;
   const th = JANALA_THEMES.find((x) => x.id === st.theme) || JANALA_THEMES[0];
   return (
-    <div className="fixed bottom-20 left-1/2 z-[96] flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 rounded-2xl bg-ink-900/95 px-3.5 py-2 shadow-2xl md:bottom-5" style={{ border: `1.5px solid ${th.accent}` }}>
+    <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-[96] flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 rounded-2xl bg-ink-900/95 px-3.5 py-2 shadow-2xl md:bottom-5" style={{ border: `1.5px solid ${th.accent}` }}>
       <span className="truncate text-xs font-extrabold text-white">
         👁 {bn ? `প্রিভিউ: ${th.bn} · ${st.previewLeft} সে` : `Previewing ${th.en} · ${st.previewLeft}s`}
       </span>
@@ -1532,7 +1532,7 @@ export function FloatingSupportFeedbackDock({ hidden = false }: { hidden?: boole
       onPress={() => triggerSupportPopupPreview()}
       aria-label={bn ? 'সাপোর্ট ও ফিডব্যাক' : 'Support & Feedback'}
       title={bn ? 'সাপোর্ট ও ফিডব্যাক' : 'Support & Feedback'}
-      className="fixed bottom-[4.75rem] right-3 z-40 inline-flex items-center gap-2 rounded-full border border-pink-400/35 bg-[#12121a]/90 px-3.5 py-2 text-xs font-bold text-white shadow-[0_10px_30px_rgba(0,0,0,0.65)] backdrop-blur-xl transition hover:scale-[1.03] hover:border-pink-400/65 hover:bg-[#191624] active:scale-95 md:bottom-5 md:right-6"
+      className="fixed bottom-[calc(4.9rem+env(safe-area-inset-bottom))] right-3 z-40 inline-flex items-center gap-2 rounded-full border border-pink-400/35 bg-[#12121a]/90 px-3.5 py-2 max-md:px-4 max-md:py-3 text-xs font-bold text-white shadow-[0_10px_30px_rgba(0,0,0,0.65)] backdrop-blur-xl transition hover:scale-[1.03] hover:border-pink-400/65 hover:bg-[#191624] active:scale-95 md:bottom-5 md:right-6"
     >
       <span className="inline-flex items-center gap-1 text-pink-300">
         <span>❤️</span>

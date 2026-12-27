@@ -16,8 +16,9 @@ export function ScanDone() {
   }, [done]);
   // not over live TV or a playing video
   if (!show || !done || /^#\/(live|play)/.test(location.hash)) return null;
+  // phones: above the bottom menu and the Support button, never over them
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-8 z-[70] flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-8 z-[70] max-md:bottom-[calc(8.5rem+env(safe-area-inset-bottom))] flex justify-center px-4">
       <div className="jl-done flex items-center gap-4 rounded-2xl bg-ink-900/95 px-6 py-4 shadow-2xl ring-1 ring-white/10">
         <svg viewBox="0 0 52 52" className="h-12 w-12 shrink-0">
           <circle className="jl-done-c" cx="26" cy="26" r="24" fill="none" stroke="#22c55e" strokeWidth="3" />

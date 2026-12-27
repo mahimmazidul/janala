@@ -114,23 +114,28 @@ const ChannelTile = memo(function ChannelTile({ c, fav, on, sure, bn, onPick, on
     >
       <div className={`relative grid aspect-video w-full place-items-center overflow-hidden rounded-xl bg-white ${sure ? '' : 'opacity-50'}`}>
         <ChannelLogo c={c} />
+      </div>
+      {/* the ♥: a big invisible area in the tile's corner around a small circle, so a finger doesn't start the channel instead */}
+      <span
+        role="button"
+        tabIndex={-1}
+        title={fav ? (bn ? 'পছন্দের তালিকা থেকে সরান' : 'Remove from Favourites') : bn ? 'পছন্দের তালিকায় যোগ করুন' : 'Add to Favourites'}
+        aria-label={fav ? 'Remove from Favourites' : 'Add to Favourites'}
+        onClick={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          onFav(c);
+        }}
+        className="group/fav absolute right-0 top-0 grid h-11 w-11 cursor-pointer place-items-center"
+      >
         <span
-          role="button"
-          tabIndex={-1}
-          title={fav ? (bn ? 'পছন্দের তালিকা থেকে সরান' : 'Remove from Favourites') : bn ? 'পছন্দের তালিকায় যোগ করুন' : 'Add to Favourites'}
-          aria-label={fav ? 'Remove from Favourites' : 'Add to Favourites'}
-          onClick={(e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            onFav(c);
-          }}
-          className={`absolute right-1.5 top-1.5 grid h-6 w-6 cursor-pointer place-items-center rounded-full transition active:scale-90 ${
-            fav ? 'bg-rose-600 text-white shadow' : 'bg-black/55 text-white/85 hover:bg-black/75'
+          className={`grid h-7 w-7 place-items-center rounded-full transition group-active/fav:scale-90 ${
+            fav ? 'bg-rose-600 text-white shadow' : 'bg-black/55 text-white/85 group-hover/fav:bg-black/75'
           }`}
         >
-          <Heart className={`h-3.5 w-3.5 ${fav ? 'fill-current' : ''}`} />
+          <Heart className={`h-4 w-4 ${fav ? 'fill-current' : ''}`} />
         </span>
-      </div>
+      </span>
       {/* a long name without spaces must not push the page wider than the phone */}
       <span className={`line-clamp-1 max-w-full break-all text-center text-xs font-semibold ${sure ? '' : 'opacity-60'}`}>{c.name}</span>
     </F>
@@ -1510,14 +1515,14 @@ export function Live() {
                     <button
                       type="button"
                       onClick={() => (setSportTab('football'), setFbLeague(''))}
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition ${sportTab === 'football' ? 'bg-white text-black' : 'bg-white/10 text-white/75 hover:text-white'}`}
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition max-md:px-4 max-md:py-3 ${sportTab === 'football' ? 'bg-white text-black' : 'bg-white/10 text-white/75 hover:text-white'}`}
                     >
                       ⚽ {bn ? 'ফুটবল' : 'Football'}
                     </button>
                     <button
                       type="button"
                       onClick={() => (setSportTab('cricket'), setFbLeague(''))}
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition ${sportTab === 'cricket' ? 'bg-white text-black' : 'bg-white/10 text-white/75 hover:text-white'}`}
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition max-md:px-4 max-md:py-3 ${sportTab === 'cricket' ? 'bg-white text-black' : 'bg-white/10 text-white/75 hover:text-white'}`}
                     >
                       🏏 {bn ? 'ক্রিকেট' : 'Cricket'}
                     </button>
@@ -1526,7 +1531,7 @@ export function Live() {
                   <button
                     type="button"
                     onClick={() => setFbOpen(true)}
-                    className="rounded-md px-2 py-0.5 text-[11px] font-bold text-emerald-400 hover:bg-white/10"
+                    className="rounded-md px-2 py-0.5 text-[11px] font-bold text-emerald-400 max-md:py-3 max-md:text-xs hover:bg-white/10"
                   >
                     {bn ? 'সব দেখুন →' : 'See all →'}
                   </button>
@@ -1629,7 +1634,7 @@ export function Live() {
                   key={lg || 'all'}
                   type="button"
                   onClick={() => setFbLeague(lg)}
-                  className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${fbLeague === lg ? 'bg-white text-black' : 'bg-white/10 text-white hover:bg-white/20'}`}
+                  className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition max-md:py-3 ${fbLeague === lg ? 'bg-white text-black' : 'bg-white/10 text-white hover:bg-white/20'}`}
                 >
                   {lg || (bn ? 'সব' : 'All')}
                 </button>

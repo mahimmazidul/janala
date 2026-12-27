@@ -344,7 +344,7 @@ export function Chip({
     <F
       onPress={onPress}
       onFocused={onFocused}
-      className={`whitespace-nowrap rounded-full ${big ? 'px-6 py-2.5 text-xl font-bold' : 'px-4 py-2 text-sm font-medium'} ${
+      className={`whitespace-nowrap rounded-full ${big ? 'px-6 py-2.5 text-xl font-bold' : 'px-4 py-2 text-sm font-medium max-md:py-[0.7rem]'} ${
         active ? 'bg-white text-black' : big ? 'bg-black/70 text-white ring-1 ring-white/30' : 'bg-white/10 text-white/80 hover:bg-white/20'
       } jl-chip ${className}`}
     >
