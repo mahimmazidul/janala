@@ -1,3 +1,8 @@
+/**
+ * Downloads of the PC app (Hub): saves a file in parts, pauses, goes on, and remembers the list in the Hub's own
+ * folder. The page asks for all this through HTTP calls to the Hub.
+ * ফাইল কোথায় জমে: defaultDir (Downloads/Janala), ইউজার চাইলে বদলাতে পারে।
+ */
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
