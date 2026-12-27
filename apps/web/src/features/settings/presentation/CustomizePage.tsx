@@ -7,6 +7,7 @@ import { PINNABLE_ROWS } from '@janala/core';
 import { Button, F, Zone } from '../../../components/ui';
 import { useLang } from '../../../lib/i18n';
 import { useStore } from '../../../lib/store';
+import { useNewEpisodes, withNews } from '../../../lib/newEpisodes';
 import { useList } from '../../../lib/mylist';
 import { applyOrder, resetHomeOrder, setHome, setLiveCats, useHomeHidden, useHomeOrder, useLiveHidden } from '../../../lib/viewPrefs';
 import { liveFullFirst, liveShowAll, setLiveFullFirst, setLiveShowAll, useHealthVersion } from '../../../lib/channelHealth';
@@ -20,6 +21,7 @@ export const HOME_SECTIONS: { id: string; en: string; bn: string }[] = [
   { id: 'live-matches', en: 'Live football & cricket', bn: 'লাইভ ফুটবল ও ক্রিকেট' },
   { id: 'my-videos', en: 'My videos (files on this device)', bn: 'আমার ভিডিও (এই ডিভাইসের ফাইল)' },
   { id: 'continue', en: 'Continue watching', bn: 'আবার দেখুন' },
+  { id: 'new-episodes', en: 'New episodes of your favourites', bn: 'পছন্দের সিরিজের নতুন পর্ব' },
   { id: 'later', en: 'Watch later', bn: 'পরে দেখব' },
   { id: 'fav', en: 'Favourites', bn: 'পছন্দের' },
   { id: 'trending', en: 'Trending now', bn: 'এখন ট্রেন্ডিং' },
@@ -39,6 +41,7 @@ export const homeRowIds = () => HOME_SECTIONS.filter((x) => !PINNED_TOP.has(x.id
 function emptyReason(id: string, L: (en: string, bn: string) => string) {
   switch (id) {
     case 'continue': return L('Empty for now · shows once you start watching something', 'এখন খালি · কিছু দেখা শুরু করলে এখানে আসবে');
+    case 'new-episodes': return L('Empty for now · shows when a series you marked ♥ gets a new episode', 'এখন খালি · ♥ দেওয়া সিরিজে নতুন পর্ব এলে এখানে আসবে');
     case 'later': return L('Empty for now · tap + Watch later on a movie or series', 'এখন খালি · কোনো মুভি বা সিরিজে + "পরে দেখব" চাপুন');
     case 'fav': return L('Empty for now · tap ♥ on a movie or series you love', 'এখন খালি · পছন্দের মুভি বা সিরিজে ♥ চাপুন');
     case 'trending': return L('Empty for now · today’s trending titles aren’t on your servers yet', 'এখন খালি · আজকের ট্রেন্ডিং টাইটেলগুলো এখনো আপনার সার্ভারে আসেনি');
@@ -80,12 +83,14 @@ export function CustomizePage() {
   const ready = useStore((s) => s.ready);
   const later = useList('later');
   const favs = useList('fav');
+  const episodes = useNewEpisodes();
   const filled = useMemo(() => {
     const f = new Set(baseRows.filter((r) => r.items.length > 0).map((r) => r.id));
     if (later.length) f.add('later');
     if (favs.length) f.add('fav');
+    if (withNews(episodes, favs, Date.now()).length) f.add('new-episodes');
     return f;
-  }, [baseRows, later, favs]);
+  }, [baseRows, later, favs, episodes]);
   return (
     <Zone className="mx-auto max-w-2xl space-y-3 px-4 pb-16 pt-6 md:pt-10">
       <div className="flex items-center gap-2">

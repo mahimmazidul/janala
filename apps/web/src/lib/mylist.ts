@@ -90,6 +90,8 @@ export function applyRemoteList(name: ListName, remote: unknown) {
   subs.forEach((f) => f());
 }
 
+export const listNow = (name: ListName) => lists[name];
+
 const subscribe = (f: () => void) => {
   subs.add(f);
   return () => subs.delete(f);

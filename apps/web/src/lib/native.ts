@@ -7,6 +7,7 @@ import { isAndroid, platform } from './platform';
 import type { LiveFail } from '@janala/core';
 import { holdHealth } from './channelHealth';
 import { settings } from './settings';
+import { fellAsleep, lendSleep, sleepLeftS, sleepNow } from './sleepTimer';
 import { nativeTime } from './usage';
 import { LIVE_MAX_CHARS, trimLive, type LiveList } from './liveTrim';
 export type { LiveList };
@@ -71,7 +72,7 @@ interface ExternalPlayerPlugin {
 const ExternalPlayer = registerPlugin<ExternalPlayerPlugin>('ExternalPlayer');
 
 interface NativePlayerPlugin {
-  play(o: { url: string; speed?: number; key?: string; audioLangs?: string; audioBlock?: string; subLangs?: string; subBlock?: string; title?: string; startSec?: number; engine?: 'vlc' | 'exo' | 'mx' | 'vlcapp' | 'ask'; subs?: { url: string; label: string }[]; hasNext?: boolean; lang?: string }): Promise<{ position: number; duration: number; reason: string }>;
+  play(o: { url: string; speed?: number; key?: string; audioLangs?: string; audioBlock?: string; subLangs?: string; subBlock?: string; title?: string; startSec?: number; engine?: 'vlc' | 'exo' | 'mx' | 'vlcapp' | 'ask'; subs?: { url: string; label: string }[]; hasNext?: boolean; lang?: string; sleepMin?: number; sleepLeftS?: number }): Promise<{ position: number; duration: number; reason: string; sleepMin?: number; sleepLeftS?: number }>; // sleep…: 0.47
   /** live TV: the channel the page found for a "liveTune" event, played in the open player */
   liveOpen(o: { n: number; url: string; liveAlt: boolean }): Promise<void>; // url '' = no copy left (0.40)
   saveText(o: { name: string; text: string }): Promise<void>;
@@ -113,8 +114,14 @@ export async function playNative(o: { url: string; speed?: number; key?: string;
   if (!isAndroid() || settings.get().nativePlayer === false) return null;
   const release = holdHealth(); // background checks wait until the player closes
   const closed = nativeTime();
+  const timer = { sleepMin: sleepNow().minutes, sleepLeftS: sleepLeftS() };
+  const giveBack = lendSleep();
+  let back: Parameters<typeof giveBack>[0];
   try {
-    return await NativePlayer.play(o);
+    const r = await NativePlayer.play({ ...o, ...timer });
+    back = { minutes: r.sleepMin, leftS: r.sleepLeftS };
+    if (r.reason === 'sleep') fellAsleep();
+    return r;
   } catch (e) {
     // the chosen player app isn't installed → caller falls back to Janala's own player
     if ((e as { code?: string })?.code === 'missing') return { position: 0, duration: 0, reason: 'missing' };
@@ -122,6 +129,7 @@ export async function playNative(o: { url: string; speed?: number; key?: string;
   } finally {
     release();
     closed();
+    giveBack(back);
   }
 }
 

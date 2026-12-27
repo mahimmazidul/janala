@@ -6,6 +6,7 @@ import { Splash } from './components/AnimatedLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { pageFile } from './lib/pageFile';
 import { BottomNav, SideNav } from './components/Nav';
+import { SleepCard } from './features/playback/presentation/SleepTimer';
 import { ScanDone } from './features/catalog/presentation/ScanDone';
 import { WhatsNew } from './components/WhatsNew';
 import { PostPopup } from './components/PostPopup';
@@ -196,6 +197,7 @@ function Shell() {
         hidden={fullscreen || isTV() || loc.pathname.startsWith('/watch') || loc.pathname.startsWith('/live')}
       />
       <ThemePreviewBar />
+      <SleepCard />
       <main className={fullscreen ? '' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-[4.75rem]'}>
         <Suspense
           fallback={<div data-page-loader><PageLoader /></div>}

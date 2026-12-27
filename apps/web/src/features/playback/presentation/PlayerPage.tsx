@@ -10,6 +10,7 @@ import { clampLift, loadLift, saveLift, stepLift } from './subLift';
 import { applySubStyle, loadSubStyle, saveSubStyle, SUB_COLOR_NAMES, SUB_COLORS, SUB_SIZE_NAMES, SUB_SIZES } from './subStyle';
 import { AvMovie, canAvPlay, type VideoLike } from './AvMovie';
 import { GestureLayer } from './GestureLayer';
+import { SleepButton } from './SleepTimer';
 import { holdHealth } from '../../../lib/channelHealth';
 import { saveProgress, markWatched } from '../../../lib/engine';
 import { tEn as t, useLang } from '../../../lib/i18n';
@@ -18,6 +19,7 @@ import { onlineSubs, type OnlineSub } from '../../../lib/onlineSubs';
 import { isAndroid, isTV } from '../../../lib/platform';
 import { step, videoFailed } from '../../../lib/problems';
 import { settings, SPEEDS } from '../../../lib/settings';
+import { whenSleep } from '../../../lib/sleepTimer';
 import { toast, useStore, resumeAt } from '../../../lib/store';
 import { versions } from '../../../lib/quality';
 import { getMySub, saveMySub } from '../../../lib/mySubs';
@@ -251,6 +253,8 @@ function browserFull(): boolean {
 
 export function Player() {
   const nav = useNavigate();
+  const navRef = useRef(nav);
+  navRef.current = nav;
   const pb = current;
   const [file, setFile] = useState<MediaFile | undefined>(pb?.file);
   const [tried, setTried] = useState<string[]>([]);
@@ -273,6 +277,7 @@ export function Player() {
   const [fast, setFast] = useState(false); // the picture is held: 2× until let go
   const [speedMenu, setSpeedMenu] = useState(false);
   const [qMenu, setQMenu] = useState(false);
+  const [sleepMenu, setSleepMenu] = useState(false);
   /** every version of this video (other qualities / servers), best first */
   const vers = useMemo(() => (pb ? versions(pb.file, pb.alternatives) : []), [pb]);
   const [native, setNative] = useState(false);
@@ -328,7 +333,7 @@ export function Player() {
   const barShownRef = useRef(true);
   /** how long ← / → has been held (for bigger jumps) */
   const heldRef = useRef(0);
-  barShownRef.current = ui || !playing || !!menu || speedMenu || qMenu;
+  barShownRef.current = ui || !playing || !!menu || speedMenu || qMenu || sleepMenu;
   const startAt = useRef(pb ? resumeAt(useStore.getState().progress[pb.progressKey]) : 0);
   const last = useRef<{ pos: number; dur: number } | null>(null);
   /** another episode comes after this one */
@@ -354,6 +359,9 @@ export function Player() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // sleep timer: leaving the player saves the place and lets the screen go dark (the Android player closes itself)
+  useEffect(() => (native ? undefined : whenSleep(() => navRef.current(-1))), [native]);
 
   const poke = useCallback(() => {
     setUi(true);
@@ -654,13 +662,14 @@ export function Player() {
       )}
 
       {!error && (
-        <div className={`pointer-events-none absolute inset-0 flex flex-col justify-between transition-opacity duration-300 ${ui || !playing || menu || speedMenu || qMenu ? 'opacity-100 [&>*]:pointer-events-auto' : 'opacity-0'}`}>
+        <div className={`pointer-events-none absolute inset-0 flex flex-col justify-between transition-opacity duration-300 ${ui || !playing || menu || speedMenu || qMenu || sleepMenu ? 'opacity-100 [&>*]:pointer-events-auto' : 'opacity-0'}`}>
           <Zone className="flex items-center gap-3 bg-gradient-to-b from-black/80 to-transparent p-4 md:p-8">
             <Button variant="ghost" icon={<ArrowLeft className="h-6 w-6" />} onPress={() => nav(-1)} className="px-3" />
             <div className="min-w-0">
               <div className="truncate text-lg font-bold md:text-2xl">{pb.title}</div>
               <div className="truncate text-sm text-white/60">{pb.label}</div>
             </div>
+            <SleepButton onOpen={setSleepMenu} className="ml-auto shrink-0" />
           </Zone>
           {/* the shaded strip lets presses through to the picture (only its seek bar and buttons catch them), so the
               subtitles under it can be pressed and dragged (#120) */}

@@ -76,7 +76,7 @@ function QualityBadge({ title }: { title: Title }) {
   );
 }
 
-export const TitleCard = memo(function TitleCard({ title, wide = false, fill = false, index = 0, focusKey, onRemove, onFocused }: { title: Title; wide?: boolean; fill?: boolean; index?: number; focusKey?: string; onRemove?: () => void; onFocused?: () => void }) {
+export const TitleCard = memo(function TitleCard({ title, wide = false, fill = false, index = 0, focusKey, onRemove, onFocused, news }: { title: Title; wide?: boolean; fill?: boolean; index?: number; focusKey?: string; onRemove?: () => void; onFocused?: () => void; /** what is new, e.g. "New S2 E5" */ news?: string }) {
   const nav = useNavigate();
   const prog = useStore((s) => s.progressByTitle[title.key]);
   const isNew = title.addedAt && Date.now() - title.addedAt < 7 * 864e5;
@@ -108,7 +108,7 @@ export const TitleCard = memo(function TitleCard({ title, wide = false, fill = f
     >
       <Poster title={title} className={`w-full ${wide ? 'aspect-video' : 'aspect-[2/3]'}`} />
       <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between p-1.5">
-        {isNew ? <span className="rounded-md bg-brand px-1.5 py-0.5 text-[0.625rem] font-bold tracking-wide">{t('newBadge')}</span> : <span />}
+        {news ? <span className="rounded-md bg-brand px-1.5 py-0.5 text-[0.6875rem] font-bold">{news}</span> : isNew ? <span className="rounded-md bg-brand px-1.5 py-0.5 text-[0.625rem] font-bold tracking-wide">{t('newBadge')}</span> : <span />}
         {onRemove && !TV ? (
           <span
             role="button"

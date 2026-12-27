@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSyncExternalStore } from 'react';
 import { isOldEngine, isTV } from '../../../lib/platform';
 import { settings } from '../../../lib/settings';
+import { useAsleep } from '../../../lib/sleepTimer';
 import { Poster } from './TitleCard';
 
 interface Props {
@@ -30,8 +31,9 @@ const playableClip = (f?: MediaFile) => !!f && f.format !== 'web' && f.format !=
 export function BackdropMotion({ title, files, delay = 2500, paused, className = '', onPlaying, showMute = true }: Props) {
   const s = useSyncExternalStore(settings.subscribe, settings.get);
   const m = title.meta;
+  const asleep = useAsleep(); // the sleep timer stopped a film: nothing moves until somebody is back
   // a YouTube trailer behind the page is far too heavy for an old TV engine → backdrop picture only
-  const enabled = s.bgTrailer && !paused && !isOldEngine() && typeof document !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const enabled = s.bgTrailer && !paused && !asleep && !isOldEngine() && typeof document !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const [ready, setReady] = useState(false); // delay passed
   const [shown, setShown] = useState(false); // motion visible (faded in)
   const [muted, setMuted] = useState(true);

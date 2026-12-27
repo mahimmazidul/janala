@@ -44,7 +44,9 @@ import { continueTitles } from './continueRow';
 import { shareChannels, shareFromPhone } from './shelf';
 import { indexProgress, useStore, toast, type Progress } from './store';
 import { t } from './i18n';
-import { asksMany } from './http';
+import { asksMany, canBrowseServers } from './http';
+import { listNow } from './mylist';
+import { lookForEpisodes } from './newEpisodes';
 import { loadHealth, runHealth, channelFailed as healthFailed, copyFailed, lineUp, WATCH, type Probed } from './channelHealth';
 import { liveCatRank, liveInfo } from '../features/live_tv/domain/liveCats';
 import { liveKey } from '../features/live_tv/domain/liveKey';
@@ -515,7 +517,22 @@ export async function init() {
     .finally(() => {
       if (!useStore.getState().rows.length) rebuild(); // titles found a moment ago may still wait for their timer
       useStore.setState({ starting: false });
+      watchEpisodes();
     });
+}
+
+/** "New episodes" on Home: a first look once the start has calmed down, then whenever a favourite series is due */
+function watchEpisodes() {
+  if (!canBrowseServers()) return;
+  const round = () =>
+    void lookForEpisodes({
+      favourites: () => listNow('fav'),
+      title: (k) => useStore.getState().catalog.find((x) => x.key === k),
+      resolve: (t) => resolveTitle(t),
+      busy: () => document.hidden || refreshing || useStore.getState().scan.active || /^#\/(play|live)/.test(location.hash),
+    });
+  setTimeout(round, isTV() ? 45_000 : 15_000);
+  setInterval(round, 10 * 60_000);
 }
 
 /**
@@ -841,6 +858,7 @@ export interface SourceOption {
   files: MediaFile[];
   episodes?: Episode[];
   overview?: string;
+  partial?: boolean;
 }
 
 /** Resolve every server that has this title, fastest first. */
@@ -865,6 +883,7 @@ export async function resolveTitle(title: Title, onEach?: (o: SourceOption) => v
           files,
           episodes,
           overview: r.overview,
+          partial: r.partial,
         };
         out.push(o);
         onEach?.(o);

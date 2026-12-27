@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { removeProgress } from '../../../lib/engine';
 import { useLang } from '../../../lib/i18n';
 import { isOldEngine, isTV } from '../../../lib/platform';
+import { newsLabel, useNewEpisodes } from '../../../lib/newEpisodes';
 import { TitleCard } from './TitleCard';
 import { F, Zone } from '../../../components/ui';
 
@@ -16,12 +17,13 @@ const LITE_ROW_LIMIT = 10;
 export const Row = memo(function Row({ row, onRowFocus }: { row: RowT; onRowFocus?: () => void }) {
   const lang = useLang();
   const nav = useNavigate();
+  const episodes = useNewEpisodes();
   const list = LITE && row.items.length > LITE_ROW_LIMIT ? row.items.slice(0, LITE_ROW_LIMIT) : row.items;
   return (
     <Zone as="section" className="row-section mb-6 md:mb-9">
       <div className="mb-2 flex items-end justify-between px-4 md:px-12">
         <h2 className="text-lg font-bold tracking-tight md:text-2xl">{lang === 'bn' ? row.titleBn : row.title}</h2>
-        {row.id !== 'continue' && (
+        {row.id !== 'continue' && row.id !== 'new-episodes' && (
           <F
             onFocused={onRowFocus}
             onPress={() => nav('/browse/' + row.id)}
@@ -50,6 +52,7 @@ export const Row = memo(function Row({ row, onRowFocus }: { row: RowT; onRowFocu
               key={tt.key}
               title={tt}
               index={i}
+              news={row.id === 'new-episodes' ? newsLabel(episodes[tt.key], lang === 'bn') : undefined}
               onFocused={onRowFocus}
               onRemove={row.id === 'continue' ? () => removeProgress(tt.key) : undefined}
             />

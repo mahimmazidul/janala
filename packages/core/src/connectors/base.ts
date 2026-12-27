@@ -6,6 +6,8 @@ export interface Resolved {
   episodes?: Episode[];
   poster?: string;
   overview?: string;
+  /** a season's folder did not answer: episodes are missing */
+  partial?: boolean;
 }
 
 export interface Connector {

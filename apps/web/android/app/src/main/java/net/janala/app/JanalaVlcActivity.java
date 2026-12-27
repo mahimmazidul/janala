@@ -962,6 +962,8 @@ public class JanalaVlcActivity extends Activity implements NextChrome.Host, Play
 
     @Override public void next() { finishWith("next"); }
 
+    @Override public void sleep() { finishWith("sleep"); }
+
     // playback speed, like the PC player's 1× button
     private float rate = 1f;
     private static final float[] RATES = { 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f };
@@ -1126,6 +1128,7 @@ public class JanalaVlcActivity extends Activity implements NextChrome.Host, Play
     // ── TV remote ──
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (chrome != null && chrome.sleepKey(e)) return true;
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             int k = e.getKeyCode();
             if (chans != null && (k == KeyEvent.KEYCODE_CHANNEL_UP || k == KeyEvent.KEYCODE_MEDIA_NEXT)) { channel(1); return true; }

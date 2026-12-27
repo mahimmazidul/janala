@@ -16,6 +16,7 @@ import { TrailerFrame } from './TrailerFrame';
 import { useStore, isWatched, resumeAt, toast, watchedRatio } from '../../../lib/store';
 import { continueTitles, goOnWith } from '../../../lib/continueRow';
 import { pauseBgMusic, resumeBgMusic } from '../../../lib/bgMusic';
+import { episodesSeen } from '../../../lib/newEpisodes';
 import { toggleList, useList } from '../../../lib/mylist';
 import { isFavServer as isFav, settings, toggleFavServer } from '../../../lib/settings';
 
@@ -92,6 +93,7 @@ export function TitlePage() {
     ensureMeta(title);
     setOpts([]);
     setLoading(true);
+    episodesSeen(title.key);
     resolveTitle(title, (o) => {
       const sortedOpt: SourceOption = {
         ...o,
@@ -104,7 +106,9 @@ export function TitlePage() {
           (a, b) => isFav(b.server.id) - isFav(a.server.id) || bestOptionRank(b) - bestOptionRank(a) || (a.server.latencyMs ?? 9e9) - (b.server.latencyMs ?? 9e9),
         ),
       );
-    }).finally(() => setLoading(false));
+    })
+      .then((found) => episodesSeen(title.key, found))
+      .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title?.key]);
 
