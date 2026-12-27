@@ -1,9 +1,11 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { originAnswers, type PageLost } from '../lib/pageFile';
+import { platform } from '../lib/platform';
 import { problem } from '../lib/problems';
 import { deviceModel } from '../lib/usage';
 
 type Props = { children: ReactNode };
-type State = { error: Error | null };
+type State = { error: Error | null; still?: boolean };
 
 function deviceInfo(): string {
   const model = deviceModel();
@@ -31,7 +33,12 @@ export class ErrorBoundary extends Component<Props, State> {
     console.error('[Janala] runtime error:', error, info?.componentStack);
   }
 
-  private reload = () => {
+  private reload = async () => {
+    // nobody answers: a reload would leave only the browser's own error page
+    if ((this.state.error as PageLost | null)?.lost) {
+      this.setState({ still: false });
+      if (!(await originAnswers())) return this.setState({ still: true });
+    }
     try {
       window.location.reload();
     } catch {
@@ -53,6 +60,14 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
     const msg = (error?.message || String(error || 'Unknown error')).slice(0, 200);
     const dev = deviceInfo();
+    const lost = !!(error as PageLost).lost;
+    const pc = platform() === 'hub';
+    const title = !lost ? 'দুঃখিত, এই ডিভাইসে সমস্যা হয়েছে' : pc ? 'জানালা বন্ধ হয়ে গেছে' : 'ইন্টারনেট পাওয়া যাচ্ছে না';
+    const text = !lost
+      ? 'অপ্রত্যাশিত একটি ত্রুটির কারণে পেজটি লোড হতে পারেনি। নিচের বাটনে চাপ দিয়ে আবার চেষ্টা করুন, অথবা স্ক্রিনশট নিয়ে আমাদের গ্রুপে পাঠান।'
+      : pc
+        ? 'পিসিতে জানালার কালো window-টা বন্ধ আছে, তাই পেজটি খোলা যাচ্ছে না। জানালা আবার চালু করুন, তারপর নিচের বাটনে চাপ দিন। দেখার সময় কালো window-টা খোলা রাখুন।'
+        : 'তাই পেজটি খোলা যাচ্ছে না। ইন্টারনেট দেখে নিচের বাটনে চাপ দিন।';
 
     return (
       <div
@@ -88,10 +103,15 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
           </div>
 
-          <h1 className="text-xl font-bold leading-snug text-white">দুঃখিত, এই ডিভাইসে সমস্যা হয়েছে</h1>
+          <h1 className="text-xl font-bold leading-snug text-white">{title}</h1>
           <p className="mt-2 text-sm leading-relaxed" style={{ color: '#c4c4d0' }}>
-            অপ্রত্যাশিত একটি ত্রুটির কারণে পেজটি লোড হতে পারেনি। নিচের বাটনে চাপ দিয়ে আবার চেষ্টা করুন, অথবা স্ক্রিনশট নিয়ে আমাদের গ্রুপে পাঠান।
+            {text}
           </p>
+          {this.state.still && (
+            <p className="mt-2 text-sm font-semibold" style={{ color: '#fca5a5' }}>
+              {pc ? 'জানালা এখনো চালু হয়নি।' : 'এখনো ইন্টারনেট নেই।'}
+            </p>
+          )}
 
           <div
             className="mt-4 rounded-xl px-3.5 py-2.5 text-left text-xs"

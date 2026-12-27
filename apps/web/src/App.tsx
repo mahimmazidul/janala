@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } fro
 import { HashRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Splash } from './components/AnimatedLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { pageFile } from './lib/pageFile';
 import { BottomNav, SideNav } from './components/Nav';
 import { ScanDone } from './features/catalog/presentation/ScanDone';
 import { WhatsNew } from './components/WhatsNew';
@@ -24,18 +25,18 @@ import { settings } from './lib/settings';
 import { useStore } from './lib/store';
 import { Home } from './features/catalog/presentation/HomePage';
 import { Onboarding } from './features/catalog/presentation/OnboardingPage';
-const Browse = lazy(() => import('./features/catalog/presentation/BrowsePage').then((m) => ({ default: m.Browse })));
-const TitlePage = lazy(() => import('./features/catalog/presentation/TitlePage').then((m) => ({ default: m.TitlePage })));
-const Search = lazy(() => import('./features/catalog/presentation/SearchPage').then((m) => ({ default: m.Search })));
-const SettingsPage = lazy(() => import('./features/settings/presentation/SettingsPage').then((m) => ({ default: m.SettingsPage })));
-const MyVideosPage = lazy(() => import('./features/local/presentation/MyVideosPage').then((m) => ({ default: m.MyVideosPage })));
-const CustomizePage = lazy(() => import('./features/settings/presentation/CustomizePage').then((m) => ({ default: m.CustomizePage })));
-const Servers = lazy(() => import('./features/catalog/presentation/ServersPage').then((m) => ({ default: m.Servers })));
-const MyList = lazy(() => import('./features/catalog/presentation/MyListPage').then((m) => ({ default: m.MyList })));
-const Files = lazy(() => import('./features/catalog/presentation/FilesPage').then((m) => ({ default: m.Files })));
-const Live = lazy(() => import('./features/live_tv/presentation/LivePage').then((m) => ({ default: m.Live })));
-const Player = lazy(() => import('./features/playback/presentation/PlayerPage').then((m) => ({ default: m.Player })));
-const DownloadsPage = lazy(() => import('./features/downloads/presentation/DownloadsPage').then((m) => ({ default: m.DownloadsPage })));
+const Browse = lazy(() => pageFile(() => import('./features/catalog/presentation/BrowsePage').then((m) => ({ default: m.Browse }))));
+const TitlePage = lazy(() => pageFile(() => import('./features/catalog/presentation/TitlePage').then((m) => ({ default: m.TitlePage }))));
+const Search = lazy(() => pageFile(() => import('./features/catalog/presentation/SearchPage').then((m) => ({ default: m.Search }))));
+const SettingsPage = lazy(() => pageFile(() => import('./features/settings/presentation/SettingsPage').then((m) => ({ default: m.SettingsPage }))));
+const MyVideosPage = lazy(() => pageFile(() => import('./features/local/presentation/MyVideosPage').then((m) => ({ default: m.MyVideosPage }))));
+const CustomizePage = lazy(() => pageFile(() => import('./features/settings/presentation/CustomizePage').then((m) => ({ default: m.CustomizePage }))));
+const Servers = lazy(() => pageFile(() => import('./features/catalog/presentation/ServersPage').then((m) => ({ default: m.Servers }))));
+const MyList = lazy(() => pageFile(() => import('./features/catalog/presentation/MyListPage').then((m) => ({ default: m.MyList }))));
+const Files = lazy(() => pageFile(() => import('./features/catalog/presentation/FilesPage').then((m) => ({ default: m.Files }))));
+const Live = lazy(() => pageFile(() => import('./features/live_tv/presentation/LivePage').then((m) => ({ default: m.Live }))));
+const Player = lazy(() => pageFile(() => import('./features/playback/presentation/PlayerPage').then((m) => ({ default: m.Player }))));
+const DownloadsPage = lazy(() => pageFile(() => import('./features/downloads/presentation/DownloadsPage').then((m) => ({ default: m.DownloadsPage }))));
 
 function Shell() {
   const nav = useNavigate();
