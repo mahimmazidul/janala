@@ -12,7 +12,7 @@ import { isTV } from '../lib/platform';
 import { settings } from '../lib/settings';
 import { Button, Zone } from './ui';
 
-const NEWS_ID = '2026-12-27c';
+const NEWS_ID = '2026-12-27d';
 const TELEGRAM = 'https://t.me/+81JRX2cBNJFhNWM1';
 const SEEN = 'janala:news-seen';
 /** the first few points show; the rest open with "আরও দেখুন" */
@@ -25,6 +25,7 @@ export function showWhatsNew() {
 
 /** [English, Bangla] — shown in the app's language */
 const POINTS: [string, string][] = [
+  ['PC: Live TV and other pages no longer stop with an error when Janala updated itself while its window was open', 'পিসি: জানালা খোলা থাকা অবস্থায় আপডেট হলে লাইভ টিভি বা অন্য পেজে আর error আসে না, নিজেই নতুন ভার্সনে খুলে যায়'],
   ['Live TV on phones: the ✕ and full-screen buttons of the small player hide after 5 seconds; tap the picture to see them again', 'ফোনে লাইভ টিভি: ছোট প্লেয়ারের ✕ আর ফুল স্ক্রিন বোতাম ৫ সেকেন্ড পর লুকিয়ে যায়, ছবিতে একবার চাপলে আবার আসে'],
   ['The box for writing feedback is much bigger, so a long message is easy to write, read and edit', 'মতামত লেখার বক্স অনেক বড় হয়েছে, লম্বা লেখাও সহজে লেখা, পড়া আর ঠিক করা যায়'],
   ['Live TV on Samsung, LG and Android TV: just ↑ ↓ on the remote changes the channel, no menu needed. The channels of your category show at the side: hold ↑ ↓ to run to one far away, ← → changes the category, OK plays at once', 'Samsung, LG ও Android টিভিতে লাইভ টিভি: রিমোটের ↑ ↓ চাপলেই চ্যানেল বদলায়, মেনু খুলতে হয় না। পাশে আপনার ক্যাটাগরির চ্যানেলগুলো দেখায়: দূরের চ্যানেলে যেতে ↑ ↓ চেপে ধরুন, ← → চাপলে ক্যাটাগরি বদলায়, OK চাপলে সাথে সাথে চলে'],
