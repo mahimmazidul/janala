@@ -273,7 +273,7 @@ export function Search() {
             <F
               key={l.code}
               onPress={() => (setVlang(l.code), setVoiceLang(l.code))}
-              className={`rounded-full px-3 py-1 ${vlang === l.code ? 'bg-white text-black' : 'bg-white/10 text-white/70 hover:bg-white/20'} [&.is-focused]:ring-2 [&.is-focused]:ring-white`}
+              className={`rounded-full px-3 py-1 max-md:px-4 max-md:py-2.5 ${vlang === l.code ? 'bg-white text-black' : 'bg-white/10 text-white/70 hover:bg-white/20'} [&.is-focused]:ring-2 [&.is-focused]:ring-white`}
             >
               {l.label}
             </F>
@@ -290,7 +290,7 @@ export function Search() {
                 setQ(tag);
                 setDebouncedQ(tag);
               }}
-              className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white/80 hover:bg-white/20 [&.is-focused]:bg-white [&.is-focused]:text-black"
+              className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white/80 max-md:py-[0.7rem] hover:bg-white/20 [&.is-focused]:bg-white [&.is-focused]:text-black"
             >
               {tag}
             </F>
@@ -316,7 +316,7 @@ export function Search() {
                 <F
                   key={id}
                   onPress={() => setKind(id)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold [&.is-focused]:ring-2 [&.is-focused]:ring-white ${shownKind === id ? 'bg-brand text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'}`}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold max-md:px-4 max-md:py-3 [&.is-focused]:ring-2 [&.is-focused]:ring-white ${shownKind === id ? 'bg-brand text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'}`}
                 >
                   {label} {c}
                 </F>
