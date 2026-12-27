@@ -22,6 +22,10 @@ adb shell locksettings set-disabled true || true
 OUT=apps/web/android/app/build/outputs/apk
 adb install -r -t "$OUT/debug/app-debug.apk"
 adb install -r -t "$OUT/androidTest/debug/app-debug-androidTest.apk"
+# without the internet for the app itself: it would otherwise download the page that is live now and test that one, not this PR's
+adb root >/dev/null; sleep 3; adb wait-for-device
+APP_UID=$(adb shell dumpsys package $PKG | grep -m1 -oE '(userId|appId)=[0-9]+' | cut -d= -f2)
+for t in iptables ip6tables; do adb shell $t -I OUTPUT -p tcp --dport 443 -m owner --uid-owner "$APP_UID" -j REJECT; done
 adb logcat -G 16M; adb logcat -c
 adb shell am instrument -w -r -e class $PKG.LivePlayerTest,$PKG.DownloadsTest $PKG.test/androidx.test.runner.AndroidJUnitRunner | tee live-test.log
 adb logcat -d >live-logcat.log
