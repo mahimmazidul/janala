@@ -72,7 +72,7 @@ interface ExternalPlayerPlugin {
 const ExternalPlayer = registerPlugin<ExternalPlayerPlugin>('ExternalPlayer');
 
 interface NativePlayerPlugin {
-  play(o: { url: string; speed?: number; key?: string; audioLangs?: string; audioBlock?: string; subLangs?: string; subBlock?: string; title?: string; startSec?: number; engine?: 'vlc' | 'exo' | 'mx' | 'vlcapp' | 'ask'; subs?: { url: string; label: string }[]; hasNext?: boolean; lang?: string; sleepMin?: number; sleepLeftS?: number }): Promise<{ position: number; duration: number; reason: string; sleepMin?: number; sleepLeftS?: number }>; // sleep…: 0.47
+  play(o: { url: string; speed?: number; key?: string; audioLangs?: string; audioBlock?: string; subLangs?: string; subBlock?: string; title?: string; startSec?: number; engine?: 'vlc' | 'exo' | 'mx' | 'vlcapp' | 'ask'; subs?: { url: string; label: string }[]; hasNext?: boolean; lang?: string; sleepMin?: number; sleepLeftS?: number }): Promise<{ position: number; duration: number; reason: string; sleepMin?: number; sleepLeftS?: number }>; // sleep…: 0.48
   /** live TV: the channel the page found for a "liveTune" event, played in the open player */
   liveOpen(o: { n: number; url: string; liveAlt: boolean }): Promise<void>; // url '' = no copy left (0.40)
   saveText(o: { name: string; text: string }): Promise<void>;
