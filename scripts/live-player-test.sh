@@ -31,5 +31,7 @@ if ! grep -q '^OK (' live-test.log; then
   awk -F'test=' '/STATUS: test=/{t=$2} /STATUS: stack=/{sub(/.*stack=/,"");print "::error::" t ": " $0}' live-test.log
   grep -h 'LiveTest' live-logcat.log | tail -40
   grep -hE 'FATAL|ANR in|AndroidRuntime' live-logcat.log | head -20
+  # "Process crashed" without a Java stack: a crash in native code, or Android ended the process
+  grep -hE 'Fatal signal|F DEBUG|chromium: \[(FATAL|ERROR)|lowmemorykiller|(ActivityManager|ActivityTaskManager).*(Killing|has died|crash)|Zygote.*exited due to signal' live-logcat.log | tail -80 || true
   exit 1
 fi

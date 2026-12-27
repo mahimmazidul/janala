@@ -25,6 +25,7 @@ import { channelHostLabel, channelQuality } from '../domain/broadcasterRules';
 import { isLiveHidden, liveCatLabel, liveCatRank, liveInfo, liveInfoOfCopies } from '../domain/liveCats';
 import { LiveCatChip } from './LiveCatChip';
 import { LiveSideList } from './LiveSideList';
+import { TvSideList, type TvSideListHandle } from './TvSideList';
 import { forgetProbes, probeChannelActive, resolveExclusiveActiveChannels } from '../data/ispChannelProber';
 import { toast, useStore } from '../../../lib/store';
 import { onLiveFavs, pushSyncSoon } from '../../../lib/sync';
@@ -595,19 +596,21 @@ export function Live() {
           : 'Favourites'
         : liveCatLabel(c, bn);
   const catNum = (c: string) => (c === 'all' ? works.size : c === '__fav__' ? favCount : catCount.get(c)) ?? 0;
+  const listOfCat = (id: string) =>
+    id === 'all'
+      ? channels
+      : id === '__fav__'
+        ? channels.filter((c) => favSet.has(keyOf(c)))
+        : !cats.includes(id)
+          ? channels // the category you left has no channels now
+          : channels.filter((c) => catsOf(c).includes(id));
   const list = useMemo(
     () =>
       searching
         ? heard.length || dq.trim()
           ? findChannels(channels, heard.length ? heard : [dq])
           : channels // typing just started: keep the list until the pause
-        : cat === 'all'
-          ? channels
-          : cat === '__fav__'
-            ? channels.filter((c) => favSet.has(keyOf(c)))
-            : !cats.includes(cat)
-              ? channels // the category you left has no channels now
-              : channels.filter((c) => catsOf(c).includes(cat)),
+        : listOfCat(cat),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [searching, heard, dq, channels, cat, cats, favSet],
   );
@@ -1028,12 +1031,18 @@ export function Live() {
   useEffect(() => {
     if (!tv) return;
     showUi();
-    // the remote: bar hidden → ← → change channel at once, ↑ ↓ OK show the bar; bar shown → move around it;
-    // RETURN with the bar shown just hides it (a second RETURN leaves Live TV)
+    // the remote: bar hidden → ↑ ↓ CH+ CH− change the channel at once, with this category's channels at the side,
+    // ← → show that list and then change its category, OK shows the bar; bar shown → move around it;
+    // RETURN with the bar or the list shown just hides it (a second RETURN leaves Live TV)
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('.jl-modal')) return; // a pop-up is open: the remote is there
       const back = e.keyCode === 10009 || e.keyCode === 461 || e.key === 'Escape' || e.key === 'Backspace';
       const left = e.key === 'ArrowLeft' || e.keyCode === 37;
       const right = e.key === 'ArrowRight' || e.keyCode === 39;
+      const up = e.key === 'ArrowUp' || e.keyCode === 38 || e.keyCode === 428 || e.key === 'ChannelDown' || e.key === 'PageDown';
+      const below = e.key === 'ArrowDown' || e.keyCode === 40 || e.keyCode === 427 || e.key === 'ChannelUp' || e.key === 'PageUp';
+      const ok = e.key === 'Enter' || e.keyCode === 13;
+      const side = sideRef.current;
       // Live TV covers the whole screen: the side menu behind it must never take the remote
       // (it only comes back after RETURN leaves Live TV)
       if (!back && document.querySelector('nav .is-focused')) {
@@ -1045,16 +1054,16 @@ export function Live() {
         return;
       }
       if (!uiRef.current) {
-        if (back) return; // let the app go back
+        if (back && !side?.isOpen()) return; // let the app go back
         e.preventDefault();
         e.stopPropagation();
-        if (left || right) {
-          const l = listRef.current;
-          const c = curRef.current;
-          if (!l.length || !c) return;
-          const i = l.findIndex((x) => keyOf(x) === keyOf(c));
-          tuneRef.current(l[(i + (right ? 1 : -1) + l.length) % l.length]);
+        if (back) return side?.close();
+        if (side && curRef.current) {
+          if (up || below) return side.move(below ? 1 : -1);
+          if (left || right) return side.tab(right ? 1 : -1);
+          if (ok && side.isOpen()) return side.ok();
         }
+        side?.close();
         showUi();
         return;
       }
@@ -1068,16 +1077,16 @@ export function Live() {
       showUi();
     };
     document.addEventListener('keydown', onKey, true);
+    // Android TV: Back comes from the system, not as a key
+    const freeBack = guardBack(() => !!sideRef.current?.isOpen() && (sideRef.current.close(), true));
     return () => {
+      freeBack();
       document.removeEventListener('keydown', onKey, true);
       clearTimeout(hideTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tv]);
-  const tuneRef = useRef(tune);
-  tuneRef.current = tune;
-  const listRef = useRef(list);
-  listRef.current = list;
+  const sideRef = useRef<TvSideListHandle>(null);
   const curRef = useRef(cur);
   curRef.current = cur;
   // phone: a tap on the channel that is already playing opens the big player
@@ -1167,6 +1176,26 @@ export function Live() {
             <span className="text-2xl font-bold">{cur.name}</span>
           </div>
         )}
+        <TvSideList
+          ref={sideRef}
+          tabs={cats}
+          tab={searching ? 'search' : cats.includes(cat) ? cat : 'all'}
+          listOf={(id) => (id === 'search' ? list : listOfCat(id))}
+          label={(id) => (id === 'search' ? t('search') : catLabel(id))}
+          cur={cur ? keyOf(cur) : ''}
+          keyOf={keyOf}
+          logo={(c) => <ChannelLogo c={c} />}
+          isFav={isFav}
+          onPick={(c, id) => {
+            // the category the channel was picked in is the one the viewer is in now
+            if (id !== 'search') {
+              if (searching) (setQ(''), setHeard([]));
+              if (id !== cat) setCat(id);
+            }
+            void tune(c);
+          }}
+          bn={bn}
+        />
         <Zone trap className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent px-10 pb-8 pt-20 ${ui ? '' : 'hidden'}`}>
           {cur && (
             <div className="mb-4 flex items-center gap-3 text-lg font-semibold">
@@ -1237,7 +1266,9 @@ export function Live() {
               <div className="shrink-0" style={{ width: '40%', minWidth: '40%' }} />
             </div>
           </Zone>
-          <p className="mt-3 text-sm text-white/50">← → {t('liveHintTv')}</p>
+          <p className="mt-3 text-sm text-white/50">
+            ← → {t('liveHintTv')} · {bn ? 'লুকানো থাকলে শুধু ↑ ↓ চাপলেই চ্যানেল বদলায়' : 'while hidden, just ↑ ↓ changes the channel'}
+          </p>
         </Zone>
         {muted && !down && (
           <Button
