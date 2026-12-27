@@ -12,7 +12,7 @@ import { isTV } from '../lib/platform';
 import { settings } from '../lib/settings';
 import { Button, Zone } from './ui';
 
-const NEWS_ID = '2026-12-26';
+const NEWS_ID = '2026-12-27';
 const TELEGRAM = 'https://t.me/+81JRX2cBNJFhNWM1';
 const SEEN = 'janala:news-seen';
 /** the first few points show; the rest open with "আরও দেখুন" */
@@ -25,6 +25,7 @@ export function showWhatsNew() {
 
 /** [English, Bangla] — shown in the app's language */
 const POINTS: [string, string][] = [
+  ['Live TV on Samsung, LG and Android TV: just ↑ ↓ on the remote changes the channel, no menu needed. The channels of your category show at the side: hold ↑ ↓ to run to one far away, ← → changes the category, OK plays at once', 'Samsung, LG ও Android টিভিতে লাইভ টিভি: রিমোটের ↑ ↓ চাপলেই চ্যানেল বদলায়, মেনু খুলতে হয় না। পাশে আপনার ক্যাটাগরির চ্যানেলগুলো দেখায়: দূরের চ্যানেলে যেতে ↑ ↓ চেপে ধরুন, ← → চাপলে ক্যাটাগরি বদলায়, OK চাপলে সাথে সাথে চলে'],
   ['Continue watching: what you played last comes first, and a series stays there until its last episode. Open it and the big button goes on with the right episode', '“আবার দেখুন”: শেষ যেটা চালিয়েছেন সেটা সবার আগে, আর সিরিজের শেষ পর্ব পর্যন্ত সিরিজটা ওখানেই থাকে। খুললে বড় বোতামেই ঠিক পর্বটা চালু হয়'],
   ['Live TV: finding the channels that play on your internet is much faster', 'লাইভ টিভি: আপনার ইন্টারনেটে কোন চ্যানেল চলে তা খোঁজা এখন অনেক ফাস্ট'],
   ['Android: if the app is closed while a video is open, your place in it is kept (new app version 0.46)', 'Android: ভিডিও চলা অবস্থায় অ্যাপ বন্ধ হয়ে গেলেও কোথায় ছিলেন মনে থাকে (নতুন অ্যাপ ভার্সন 0.46)'],
