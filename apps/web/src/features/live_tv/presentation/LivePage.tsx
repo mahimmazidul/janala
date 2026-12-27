@@ -265,20 +265,25 @@ export function Live() {
   const fullRef = useRef(false);
   const playRef = useRef(play);
   playRef.current = play;
-  // Keep player controls hidden until mouse/touch interaction, then auto-hide after 3 seconds
+  // Keep player controls hidden until mouse/touch interaction, then auto-hide: after 3 seconds, the phone's small player after 5
+  const androidPhone = isAndroid() && !isTV();
   const [chrome, setChrome] = useState(false);
+  const miniButtons = chrome || down; // the phone's small player: ✕ and full screen (always there when nothing plays)
   const chromeT = useRef<ReturnType<typeof setTimeout>>();
   const pokeChrome = useCallback(() => {
     setChrome(true);
     clearTimeout(chromeT.current);
-    chromeT.current = setTimeout(() => setChrome(false), 3000);
-  }, []);
+    chromeT.current = setTimeout(() => setChrome(false), androidPhone && !fullRef.current ? 5000 : 3000);
+  }, [androidPhone]);
   const hideChromeNow = useCallback(() => {
-    if (fullRef.current) return;
+    if (fullRef.current || androidPhone) return; // a finger never "leaves" the picture
     clearTimeout(chromeT.current);
     setChrome(false);
-  }, []);
+  }, [androidPhone]);
   useEffect(() => () => clearTimeout(chromeT.current), []);
+  useEffect(() => {
+    if (androidPhone && cur) pokeChrome(); // a channel was picked
+  }, [androidPhone, cur, pokeChrome]);
   // PC / browser: the real full-screen state, so the button can leave it and show the right icon
   const [pcFull, setPcFull] = useState(false);
   useEffect(() => {
@@ -350,7 +355,6 @@ export function Live() {
   const video = useRef<HTMLVideoElement | null>(null);
   // the stream player's code is fetched when the page opens, so the first channel doesn't wait for it
   useEffect(() => void import('hls.js').catch(() => {}), []);
-  const androidPhone = isAndroid() && !isTV();
 
   // Only servers that are switched on AND answer on this network. Channels saved from a server that
   // works somewhere else (office ISP, another area) are listed but can never play here.
@@ -1362,7 +1366,7 @@ export function Live() {
               type="button"
               aria-label="Close"
               onClick={(e) => (e.stopPropagation(), closePreview())}
-              className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/50 text-white active:scale-90"
+              className={`absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-black/50 text-white transition active:scale-90 ${miniButtons ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
             >
               <X className="h-5 w-5" />
             </button>
@@ -1382,7 +1386,7 @@ export function Live() {
               else if (androidPhone && cur) void openFull(cur, attempt.current.alt);
               else enterFull(true);
             }}
-            className={`absolute bottom-3 right-3 grid h-11 w-11 place-items-center rounded-full bg-black/40 text-white/90 backdrop-blur-sm transition active:scale-90 ${full ? 'hidden' : chrome || androidPhone ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+            className={`absolute bottom-3 right-3 grid h-11 w-11 place-items-center rounded-full bg-black/40 text-white/90 backdrop-blur-sm transition active:scale-90 ${full ? 'hidden' : (androidPhone ? miniButtons : chrome) ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
             style={
               full
                 ? {

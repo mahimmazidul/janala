@@ -167,7 +167,7 @@ export function FocusWrap({ children, className = '', focusKey }: { children: Re
   const { ref, focused } = useFocusable({
     focusKey,
     onEnterPress: () => {
-      const el = (ref.current as HTMLElement | null)?.querySelector('input');
+      const el = (ref.current as HTMLElement | null)?.querySelector<HTMLElement>('input, textarea');
       el?.focus();
     },
     onFocus: () => scrollIntoViewSoft(ref.current),
