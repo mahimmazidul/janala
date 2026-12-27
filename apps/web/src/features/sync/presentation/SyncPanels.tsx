@@ -601,6 +601,9 @@ export function triggerSupportPopupPreview() {
   openPopupListeners.forEach((f) => f());
 }
 
+/** longer feedback is cut off by the server */
+const FEEDBACK_MAX = 500;
+
 function QuickFeedbackBox({ bn }: { bn: boolean }) {
   const [mood, setMood] = useState<'love' | 'good' | 'idea'>('love');
   const [name, setName] = useState(() => getSavedUserName());
@@ -641,7 +644,7 @@ function QuickFeedbackBox({ bn }: { bn: boolean }) {
           <F
             key={id}
             onPress={() => setMood(id)}
-            className={`[&.is-focused]:ring-2 [&.is-focused]:ring-white rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+            className={`[&.is-focused]:ring-2 [&.is-focused]:ring-white rounded-full px-3.5 py-2.5 text-xs font-bold transition ${
               mood === id ? 'bg-amber-400 text-black' : 'bg-white/10 text-white/75 hover:bg-white/20'
             }`}
           >
@@ -655,22 +658,23 @@ function QuickFeedbackBox({ bn }: { bn: boolean }) {
         onChange={(e) => setName(e.target.value)}
         maxLength={50}
         placeholder={bn ? 'আপনার নাম * (আবশ্যিক)' : 'Your name * (required)'}
-        className="w-full rounded-xl bg-ink-800 px-3 py-1.5 text-xs text-white ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-amber-400"
+        className="w-full rounded-xl bg-ink-800 px-3 py-2.5 text-sm text-white ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-amber-400"
       />
       </FocusWrap>
-      <div className="flex gap-2">
-        <FocusWrap className="w-full min-w-0 flex-1 rounded-xl">
-        <input
+        <FocusWrap className="w-full rounded-xl">
+        <textarea
+          rows={6}
+          maxLength={FEEDBACK_MAX}
           value={msg}
           onChange={(e) => setMsg(e.target.value)}
           placeholder={bn ? 'মতামত বা নতুন ফিচার লিখুন…' : 'Write feedback or feature request…'}
-          className="min-w-0 flex-1 rounded-xl bg-ink-800 px-3 py-1.5 text-xs text-white ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-amber-400"
+          className="block w-full resize-y rounded-xl bg-ink-800 px-3 py-2.5 text-base leading-relaxed text-white ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-amber-400"
         />
         </FocusWrap>
-        <Button variant="glass" className="shrink-0 !px-3 !py-1.5 text-xs font-bold" onPress={() => void onSend()}>
+        <p className="text-right text-[11px] text-white/50">{msg.length} / {FEEDBACK_MAX}</p>
+        <Button variant="glass" className="w-full justify-center !py-2.5 text-sm font-bold" onPress={() => void onSend()}>
           {busy ? '…' : bn ? 'পাঠান' : 'Send'}
         </Button>
-      </div>
     </div>
   );
 }
