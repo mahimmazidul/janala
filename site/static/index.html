@@ -195,7 +195,7 @@
 <link rel="preload" href="/fonts/baloo-da-2-bengali.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/fonts/fonts.css" />
 <style>
-  :root{--bg:#07070a;--card:#111117;--card2:#16161e;--line:#ffffff14;--line2:#ffffff24;--green:#22c55e;--green2:#16a34a;--red:#f43f5e;--amber:#f5b301;--muted:#ffffffa8;--dim:#ffffff6b}
+  :root{--bg:#07070a;--card:#111117;--card2:#16161e;--line:#ffffff14;--line2:#ffffff24;--green:#22c55e;--green2:#16a34a;--red:#f43f5e;--amber:#f5b301;--muted:#ffffffa8;--dim:#ffffff8c}
   *{box-sizing:border-box;margin:0;padding:0}
   html{scroll-behavior:smooth}
   body{background:var(--bg);color:#fff;font-family:'Hind Siliguri','Inter',system-ui,sans-serif;line-height:1.65;overflow-x:hidden;-webkit-font-smoothing:antialiased}
@@ -464,8 +464,7 @@
   .note svg.i{font-size:22px;color:var(--amber);margin-top:2px}
   footer{margin:50px 0 34px;padding-top:24px;border-top:1px solid var(--line);color:var(--dim);font-size:14px;display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between;align-items:center}
   footer a:hover{color:#fff}
-  footer .ops{flex-basis:100%;text-align:center;font-size:12px;opacity:.35}
-  footer .ops:hover{opacity:.8}
+  footer .ops{flex-basis:100%;text-align:center;font-size:12px;opacity:.9}
   .heart{color:var(--red);display:inline-block;animation:beat 1.4s infinite}
   @keyframes beat{15%,45%{transform:scale(1.25)}30%{transform:scale(1)}}
 
@@ -537,6 +536,7 @@
   .rv{opacity:0;transform:translateY(28px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
   .rv.in{opacity:1;transform:none}
   .no-js .rv{opacity:1;transform:none}
+  .hero h1.rv,.hero .lead.rv{opacity:1} /* the main text is readable at once, it only slides */
 
   @media (max-width:900px){
     .links{display:none}
@@ -664,12 +664,12 @@
       <a href="#features">ফিচার</a><a href="#how">কীভাবে চলে</a><a href="#download">ডাউনলোড</a><a href="#reviews">রিভিউ</a><a href="#faq">প্রশ্ন</a>
     </div>
     <div class="nav-acts">
-      <button class="lang-sw" type="button" id="langToggle" aria-label="Switch language (Bangla / English)" title="ভাষা বদলান / Switch Language">
+      <button class="lang-sw" type="button" id="langToggle" aria-label="বাংলা EN: ভাষা বদলান / Switch language" title="ভাষা বদলান / Switch Language">
         <svg class="i"><use href="#i-lang"/></svg>
         <span class="opt on" data-l="bn">বাংলা</span>
         <span class="opt" data-l="en">EN</span>
       </button>
-      <a class="gh" href="https://github.com/shamim0183/janala" target="_blank" rel="noopener"><svg class="i"><use href="#i-git"/></svg><span>GitHub</span></a>
+      <a class="gh" aria-label="GitHub" href="https://github.com/shamim0183/janala" target="_blank" rel="noopener"><svg class="i"><use href="#i-git"/></svg><span>GitHub</span></a>
     </div>
   </div>
 </nav>
@@ -1418,7 +1418,7 @@
       ['#linux ol','<li>Download and extract the ZIP (you\'ll get <code>Janala-Linux</code>)</li><li>Open Terminal in that folder and run: <code>chmod +x Janala-Linux</code></li><li>Run <code>./Janala-Linux</code> — <b>Janala</b> opens in your browser (<code>http://localhost:7777</code>)</li><li>Stream on any TV or phone on the same Wi-Fi too</li>'],
       ['#tv .head small','2018 &amp; newer models (Tizen)'],
       ['#tv ol','<li>Open <b>Apps</b> on TV → press <b>1 2 3 4 5</b> on remote → Developer Mode <b>On</b> → enter your PC/phone IP → restart TV</li><li>Install <b>Apps2Samsung</b> on your PC, Android, or iPhone (same Wi-Fi)</li><li>Select your TV → choose <b>Janala-Samsung.wgt</b> → Install (first time asks for Samsung login to sign the certificate)</li><li>Samsung TVs older than 2018 are not supported — use an Android TV box instead</li><li>Cannot be installed via USB pendrive, and do not re-zip the file — use the official file below</li>'],
-      ['#tv a[href="/tv"] > span','▶ Watch Video Guide'],
+      ['#tv ol + a > span','▶ Watch Video Guide'],
       ['#tv .btn.outline .btn-lbl','Step-by-step Photo Guide'],
       ['#iphone .head small','Native app (.ipa) or Wi-Fi Hub Share'],
       ['#iphone > p:nth-of-type(1)','<b>Option 1 — Direct native install (works standalone without PC/Android):</b>'],
@@ -1522,6 +1522,8 @@
         if(el.dataset.bnPh===undefined) el.dataset.bnPh=el.placeholder||'';
         el.placeholder=curLang==='en'?pair[1]:el.dataset.bnPh;
       });
+      // the Samsung guide has a page in each language
+      document.querySelectorAll('a[href="/tv"],a[href="/en/guide/samsung"]').forEach(function(a){a.setAttribute('href',curLang==='en'?'/en/guide/samsung':'/tv');});
       document.querySelectorAll('.rec-tag').forEach(function(el){
         if(!el.dataset.bn) el.dataset.bn=el.textContent;
         el.textContent=curLang==='en'?'For You':el.dataset.bn;
@@ -1550,6 +1552,12 @@
       var opt=e.target.closest('.opt');
       var next=opt?opt.dataset.l:(curLang==='bn'?'en':'bn');
       if(next!==curLang){
+        // /en is made with English text only (scripts/site-english.mjs), so Bangla comes from the Bangla page
+        if(next==='bn'&&document.documentElement.hasAttribute('data-made-en')){
+          try{localStorage.setItem('janala:site-lang','bn');}catch(e){}
+          location.href='/'+location.hash;
+          return;
+        }
         applyLang(next);
         // each language has its own address (/ and /en), so a copied link opens in the same language
         try{history.replaceState(null,'',(next==='en'?'/en':'/')+location.hash);}catch(e){}
