@@ -1,4 +1,6 @@
 /**
+ * নতুন পর্ব: ♥ সিরিজে নতুন পর্ব এলে হোমে দেখায়। কতক্ষণ পরপর খুঁজবে: LOOK_EVERY।
+ *
  * "New episodes" on Home: a favourite (♥) series has an episode after the last one its servers had before.
  *
  * How it works:

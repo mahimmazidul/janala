@@ -1,4 +1,6 @@
 /**
+ * স্লিপ টাইমার: বাছা মিনিট পরে ভিডিও নিজে বন্ধ হয়। মিনিট বদলাতে SLEEP_CHOICES।
+ *
  * Sleep timer: films and live TV stop by themselves after a while.
  *
  * How it works:
