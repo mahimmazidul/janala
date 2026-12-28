@@ -1,3 +1,7 @@
+/**
+ * One sideways row of posters with its title and "See all". Used by Home and other pages.
+ * কোন কোন সারি আসবে তা packages/core/src/catalog.ts-এর ROWS-এ।
+ */
 import type { Row as RowT } from '@janala/core';
 import { ChevronRight, X } from 'lucide-react';
 import { memo } from 'react';

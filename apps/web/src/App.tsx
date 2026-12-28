@@ -1,3 +1,8 @@
+/**
+ * The app's frame: which address opens which page, the Back button, and the cards that can show on any page
+ * (update card, new internet, restricted device).
+ * নতুন পেজ যোগ: নিচের `lazy(...)` তালিকা আর `<Route>` তালিকা, দুই জায়গায়। পেজের ভেতরের জিনিস features/ ফোল্ডারে।
+ */
 import { refreshSiteLink, siteHost } from './lib/siteLink';
 import { mediaFileOf, niceName, progressKeyOf, takeIncomingVideo } from './lib/localVideos';
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';

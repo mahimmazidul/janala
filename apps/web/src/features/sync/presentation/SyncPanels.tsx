@@ -1,3 +1,8 @@
+/**
+ * Three things that share this file: linking devices with a QR or PIN, the Support cards and popups (payment, thank
+ * you, themes), and the feedback box with its reply.
+ * লেখা বদলাতে বাংলা লেখাটা দিয়ে খুঁজুন। মতামতের সর্বোচ্চ অক্ষর: FEEDBACK_MAX (সার্ভারের সীমার সমান রাখুন)।
+ */
 import { Camera, RefreshCw, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';

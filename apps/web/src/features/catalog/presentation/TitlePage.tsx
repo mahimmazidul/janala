@@ -1,3 +1,8 @@
+/**
+ * The page of one movie or series: story, rating, every copy on every server, seasons and episodes. Also decides which
+ * copy comes first.
+ * কোন কোয়ালিটি আগে আসবে: QUAL_SCORE (বড় সংখ্যা আগে)।
+ */
 import type { Episode, MediaFile } from '@janala/core';
 import { ArrowLeft, Bookmark, BookmarkCheck, Film, Heart, Play, Server, Star, X, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';

@@ -1,7 +1,7 @@
 {
   "name": "@janala/hub",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "SEE LICENSE IN LICENSE",
   "version": "0.1.0",
   "description": "Janala Hub: run on one PC, watch on every TV/phone browser in the house",
   "main": "dist/hub.cjs",

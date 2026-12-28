@@ -1,3 +1,8 @@
+/**
+ * The download buttons: the big one on a title page, the small one beside each episode, and the shortcuts to the
+ * Downloads page.
+ * বাটনের চেহারা ও লেখা এখানে; ডাউনলোডের কাজ ../data ফোল্ডারে।
+ */
 import { Check, Download, Loader2, Pause } from 'lucide-react';
 import { useState, type SyntheticEvent } from 'react';
 import { useNavigate } from 'react-router-dom';

@@ -1,3 +1,8 @@
+/**
+ * The Live TV page: channel tiles, category tabs, search, favourites, the small player and full screen, and the
+ * football schedule. Next twin: live_screen.dart.
+ * ট্যাব ও কোন চ্যানেল কোথায়: ../domain/liveCats.ts। চ্যানেল চেকের নিয়ম: lib/channelHealth.ts।
+ */
 import { CopyTries, StallGuard, type Channel } from '@janala/core';
 import { ArrowLeft, Bell, BellRing, Heart, List, Maximize2, Mic, Minimize2, Radio, RefreshCw, Search as SearchIcon, SkipBack, SkipForward, Tv, X, RectangleHorizontal, VolumeX } from 'lucide-react';
 import { VolumeControl } from '../../playback/presentation/VolumeControl';
