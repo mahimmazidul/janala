@@ -12,6 +12,11 @@ import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
+/**
+ * The Android app's start: shows the web app, registers our own plugins, tells it when this is a TV,
+ * and builds the page again if Android ends it (pageEnded).
+ * নতুন plugin বানালে এখানে registerPlugin(...) লাগবে, না হলে অ্যাপ সেটা পাবে না।
+ */
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
