@@ -94,7 +94,7 @@ final class NextChrome {
     private LinearLayout unlockPill;
     private final Runnable hideUnlock = () -> { if (unlockPill != null) unlockPill.setVisibility(View.GONE); };
     private final ImageView playBtn;
-    private final TextView name, time, qualityBtn, fillBtn, speedBtn;
+    private final TextView name, time, qualityBtn, fillBtn, speedBtn, audioBtn, subsBtn;
     private final SeekBar bar;
     private final ProgressBar ring;
     private long lengthMs = 0;
@@ -253,15 +253,21 @@ final class NextChrome {
         if (speedBtn != null) opts.addView(speedBtn);
         qualityBtn = live ? null : pill(R.drawable.ic_n_hd, qualityLabel == null || qualityLabel.isEmpty() ? "Quality" : qualityLabel, "Quality", v -> host.quality());
         if (qualityBtn != null) opts.addView(qualityBtn);
-        if (channels) opts.addView(pill(R.drawable.ic_n_list, L("চ্যানেল", "Channels"), "Channel list", v -> host.channels()));
-        opts.addView(pill(R.drawable.ic_n_audio, L("অডিও", "Audio"), "Audio", v -> host.audio()));
-        opts.addView(pill(R.drawable.ic_n_subs, L("সাবটাইটেল", "Subtitles"), "Subtitles", v -> host.subtitles()));
+        // the most used button of live TV: at the right edge under the thumb (#173); on a TV next to ⏭, fewest presses away
+        TextView list = channels ? pill(R.drawable.ic_n_list, L("চ্যানেল", "Channels"), "Channel list", v -> host.channels()) : null;
+        if (list != null && tv) opts.addView(list);
+        audioBtn = pill(R.drawable.ic_n_audio, L("অডিও", "Audio"), "Audio", v -> host.audio());
+        subsBtn = pill(R.drawable.ic_n_subs, L("সাবটাইটেল", "Subtitles"), "Subtitles", v -> host.subtitles());
+        opts.addView(audioBtn);
+        opts.addView(subsBtn);
+        if (live) setLiveTracks(false, false); // most channels have nothing to choose (#173); see JanalaVlcActivity.trackButtons
         chaptersBtn = pill(0, L("চ্যাপ্টার", "Chapters"), "Chapters", v -> host.chapters());
         chaptersBtn.setVisibility(View.GONE); // only for videos with chapters
         opts.addView(chaptersBtn);
         fillBtn = pill(R.drawable.ic_n_fill, "Fit", "Picture size: Fit, Crop, Stretch, 16:9, 4:3, 100%", v -> host.fill());
         opts.addView(fillBtn);
         if (hasNext) opts.addView(pill(R.drawable.ic_n_next, L("পরের পর্ব", "Next"), "Next episode", v -> host.next()));
+        if (list != null && !tv) opts.addView(list);
         bottom.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         view.addView(bottom, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
@@ -272,6 +278,18 @@ final class NextChrome {
     }
 
     private String L(String bnText, String en) { return bn ? bnText : en; }
+
+    /** live TV: Audio only when there is a choice, Subtitles only when the channel has some */
+    void setLiveTracks(boolean audio, boolean subs) {
+        // the remote stands on a button that goes away: on to Play, or Android would jump to the first button of the screen
+        if (!audio && audioBtn.hasFocus() || !subs && subsBtn.hasFocus()) playBtn.requestFocus();
+        audioBtn.setVisibility(audio ? View.VISIBLE : View.GONE);
+        subsBtn.setVisibility(subs ? View.VISIBLE : View.GONE);
+    }
+
+    boolean audioShown() { return audioBtn.getVisibility() == View.VISIBLE; }
+    boolean subsShown() { return subsBtn.getVisibility() == View.VISIBLE; }
+    View audioButton() { return audioBtn; }
 
     // ── chapters + Skip intro (plan 12) ──
     private TextView chaptersBtn;

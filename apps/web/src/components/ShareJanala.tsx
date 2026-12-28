@@ -1,3 +1,7 @@
+/**
+ * "Share Janala": the text, the QR code and the buttons that open it.
+ * শেয়ারের লেখা: buildShareText()।
+ */
 import { Share2, Copy, Check } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from './ui';

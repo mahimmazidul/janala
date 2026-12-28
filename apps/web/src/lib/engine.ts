@@ -37,11 +37,18 @@ import { settings } from './settings';
 import { knownServers, probeAll } from './discover';
 import { fetchMeta } from './meta';
 import { httpClient } from './http';
-import { isOldEngine, isTV } from './platform';
+import { isAndroid, isOldEngine, isTV } from './platform';
+import { lastSpot } from './native';
+import { checkServers } from './serverCheck';
+import { continueTitles } from './continueRow';
 import { shareChannels, shareFromPhone } from './shelf';
 import { indexProgress, useStore, toast, type Progress } from './store';
 import { t } from './i18n';
-import { loadHealth, runHealth, channelFailed as healthFailed, lineUp, type Probed } from './channelHealth';
+import { asksMany } from './http';
+import { loadHealth, runHealth, channelFailed as healthFailed, copyFailed, lineUp, WATCH, type Probed } from './channelHealth';
+import { liveCatRank, liveInfo } from '../features/live_tv/domain/liveCats';
+import { liveKey } from '../features/live_tv/domain/liveKey';
+import { videoAnswers } from './channelVideo';
 
 const ctx = (): Ctx => ({ http: httpClient() });
 /** TVs stay on one ISP */
@@ -86,16 +93,12 @@ function rebuild() {
   for (const [k, v] of metas) if (v) known.set(k, v);
   const catalog = buildCatalog(all, known);
   const p = useStore.getState().progress;
-  const continueKeys = Object.entries(p)
-    .filter(([, v]) => v.pos > 60 && v.pos < v.dur * 0.93)
-    .sort((a, b) => b[1].at - a[1].at)
-    .map(([k]) => k.split('|')[0]);
   const watched = Object.entries(p)
     .filter(([, v]) => v.pos > 120)
     .map(([k]) => k.split('|')[0]);
   const rows = buildRows(catalog, {
     trending: trendingIds,
-    continueKeys: [...new Set(continueKeys)],
+    continueKeys: [...continueTitles(p).keys()],
     pin: settings.get().pinRows,
     watched: [...new Set(watched)],
   });
@@ -470,6 +473,11 @@ export async function init() {
   const [m, prog] = await Promise.all([db.get<[string, Meta][]>('metas'), db.get<Record<string, Progress>>('progress')]);
   metas = new Map(m ?? []);
   const progMap = prog ?? {};
+  const spot = await lastSpot();
+  if (spot?.key.includes('|') && (progMap[spot.key]?.at ?? 0) < spot.at) {
+    progMap[spot.key] = { pos: spot.pos, dur: spot.dur, at: spot.at, label: spot.title, more: spot.more };
+    void db.set('progress', progMap);
+  }
   useStore.setState({ progress: progMap, progressByTitle: indexProgress(progMap) });
   const channels: Channel[] = [];
   await Promise.all(
@@ -758,51 +766,38 @@ export async function discover(force = false, fromStart = false) {
     done = resume?.done ?? 0;
     if (!resume && last && !force) toast(t('serversUpdating'));
     useStore.setState({ discovery: { active: true, done, total, found } });
-    const CHUNK = 100;
-    for (let start = done; start < total; start += CHUNK) {
-    const hits: { url: string; ms: number }[] = [];
-    await probeAll(
-      ctx(),
-      known.slice(start, start + CHUNK).map((k) => k.u),
-      (url, ok, ms) => {
-        done++;
-        if (ok) hits.push({ url, ms });
-        if (done % (LITE ? 100 : 20) === 0 || done === total)
-          useStore.setState({
-            discovery: { active: true, done, total, found },
-          });
+    const from = done;
+    let saveAt = from + 100;
+    const urls = known.slice(from).map((k) => k.u);
+    await checkServers({
+      urls,
+      ask: (list, onEach) => probeAll(ctx(), list, onEach),
+      inspectors: LITE ? 3 : 8,
+      inspectMs: 45_000,
+      inspect: async (url, ms) => {
+        const d = await detectServer(ctx(), url);
+        if (d.kind === 'portal') return; // portals are just link pages
+        const entry = toServerEntry(d, 'discovered');
+        if (have.has(entry.id)) return;
+        const k = byUrl.get(url);
+        if (k?.n && (!entry.name || /^(index|h5ai|home|welcome|directory|ftp)/i.test(entry.name) || entry.name === new URL(entry.url).host)) entry.name = k.n;
+        entry.latencyMs = ms;
+        if (!(await hasContent(entry))) return; // a website, not a media server
+        if (have.has(entry.id)) return; // the same server under another address, a moment earlier
+        upsert(entry, { scan: false });
+        have.add(entry.id);
+        found++;
+        useStore.setState({ discovery: { active: true, done, total, found } });
       },
-    );
-    hits.sort((a, b) => a.ms - b.ms);
-    let i = 0;
-    await Promise.all(
-      Array.from({ length: 6 }, async () => {
-        while (i < hits.length) {
-          const h = hits[i++];
-          try {
-            const d = await detectServer(ctx(), h.url);
-            if (d.kind === 'portal') continue; // portals are just link pages
-            const entry = toServerEntry(d, 'discovered');
-            if (have.has(entry.id)) continue;
-            const k = byUrl.get(h.url);
-            if (k?.n && (!entry.name || /^(index|h5ai|home|welcome|directory|ftp)/i.test(entry.name) || entry.name === new URL(entry.url).host)) entry.name = k.n;
-            entry.latencyMs = h.ms;
-            if (!(await hasContent(entry))) continue; // a website, not a media server
-            upsert(entry, { scan: false });
-            have.add(entry.id);
-            found++;
-            useStore.setState({
-              discovery: { active: true, done, total, found },
-            });
-          } catch {
-            /* reachable but not a media server we understand */
-          }
+      onDone: (n, upTo) => {
+        done = from + n;
+        if (done % (LITE ? 100 : 20) === 0 || done === total) useStore.setState({ discovery: { active: true, done, total, found } });
+        if (from + upTo >= saveAt) {
+          saveAt = from + upTo + 100;
+          void db.set('discoverCursor', { at: roundAt, done: from + upTo, total });
         }
-      }),
-    );
-    done = Math.min(total, start + CHUNK);
-    await db.set('discoverCursor', { at: roundAt, done, total });
-    }
+      },
+    });
     await db.del('discoverCursor');
     await db.set('discoveredAt', Date.now());
     await db.set('discoveredCount', total);
@@ -889,23 +884,52 @@ function scheduleHealth() {
   healthT = setTimeout(() => {
     healthT = null;
     if (!currentAsn) return;
-    void runHealth([...useStore.getState().channels], probeChannel, isTV() || isOldEngine() ? 3 : 8);
-  }, isTV() ? 25000 : 8000);
+    const weak = isTV() || isOldEngine();
+    if (weak) WATCH.everyMs = 2500; // TV: a channel plays the whole time Live TV is open
+    void (async () => {
+      const list = useStore.getState().channels;
+      // phones read only the start of each answer from 0.44, so more fit on the line at once; a TV's engine chokes on many
+      const many = isAndroid() && !weak && (await asksMany());
+      await runHealth([...list], probeChannel, weak ? { hosts: 6, channels: 3 } : many ? { hosts: 40, channels: 24 } : { hosts: 8, channels: 8 }, healthOrder());
+      // lists that arrived meanwhile have to be checked too, not only at the next start
+      if (useStore.getState().channels !== list) scheduleHealth();
+    })();
+  }, isTV() ? 25000 : 4000);
 }
 
-/** can this copy be played here, and how many ms does it take to answer? .m3u8 → its playlist must list video; other streams → a HEAD */
-export async function probeChannel(c: Channel): Promise<Probed> {
+/** what is checked first: the favourites, then the categories as Live TV shows them (Bangladesh, Bangla News, …) */
+function healthOrder(): (c: Channel) => number {
+  let favs = new Set<string>();
+  try {
+    const l = JSON.parse(localStorage.getItem('janala:live-favs') || '[]');
+    if (Array.isArray(l)) favs = new Set(l);
+  } catch {
+    /* no storage */
+  }
+  const known = new Map<Channel, number>();
+  return (c) => {
+    let o = known.get(c);
+    if (o === undefined) known.set(c, (o = favs.has(liveKey(c)) ? 0 : 1 + Math.min(...liveInfo(c).cats.map(liveCatRank))));
+    return o;
+  };
+}
+
+/** can this copy be played here, and how many ms does it take to answer? .m3u8 → its playlist must list video; other streams → a HEAD.
+ *  [video]: its newest piece of video must be there too */
+export async function probeChannel(c: Channel, video = false): Promise<Probed> {
   try {
     const url = await freshChannelUrl(c, 60_000);
     const hls = /\.m3u8?(\?|$)/i.test(url) || /m3u8|playlist|\/hls\//i.test(url);
     const t0 = Date.now();
-    const r = await ctx().http({ url, method: hls ? 'GET' : 'HEAD', timeoutMs: 4000, headers: { 'User-Agent': 'VLC/3.0.18' } });
+    const r = await ctx().http({ url, method: hls ? 'GET' : 'HEAD', timeoutMs: 4000, headers: { 'User-Agent': 'VLC/3.0.18' }, maxBytes: 524288 });
     // a HEAD that the server doesn't allow still proves the host and path answer
     if (!hls && (r.status === 405 || r.status === 501)) return Date.now() - t0;
     if (r.status < 200 || r.status >= 400) return 'no';
     // a web page instead of a channel: a login page, or the ISP's "pay your bill" page while the line is cut off
     if (/^\s*<(!|html)/i.test(r.text || '')) return 'silent';
-    return /\.m3u8?(\?|$)/i.test(url) && !isPlaylist(r.text || '') ? 'no' : Date.now() - t0;
+    const ms = Date.now() - t0;
+    if (/\.m3u8?(\?|$)/i.test(url) && !isPlaylist(r.text || '')) return 'no';
+    return video && hls && !(await videoAnswers(ctx().http, r.url || url, r.text || '')) ? 'no' : ms;
   } catch {
     return 'silent';
   }
@@ -915,6 +939,9 @@ export async function probeChannel(c: Channel): Promise<Probed> {
 export function reportChannelFailed(copies: Channel[]): Promise<boolean> {
   return healthFailed(copies, probeChannel, useStore.getState().channels);
 }
+
+/** the player got no picture from this copy ([slow]: one that stops again and again) */
+export const reportCopyFailed = (c: Channel, slow: boolean) => copyFailed(c, slow, probeChannel, useStore.getState().channels);
 
 /** the line works right now (some servers known to answer do): only then a silent channel is really off */
 export const lineWorks = async () => (await lineUp(probeChannel, useStore.getState().channels)) === true;
@@ -983,9 +1010,9 @@ export function saveProgress(key: string, p: Progress, flush = false) {
 
 /** The video played to its end: remember it as fully watched even when the player didn't say where it stopped
  *  (MX Player / VLC often report 0 at the end) or how long it was. */
-export function markWatched(key: string, pos: number, dur: number, label?: string) {
+export function markWatched(key: string, pos: number, dur: number, label?: string, more?: boolean) {
   const d = dur > 0 ? dur : Math.max(pos, 1);
-  saveProgress(key, { pos: d, dur: d, at: Date.now(), label }, true);
+  saveProgress(key, { pos: d, dur: d, at: Date.now(), label, more }, true);
 }
 
 /** "Not watched" picked by hand: back to the start (newest change wins on your other devices too) */

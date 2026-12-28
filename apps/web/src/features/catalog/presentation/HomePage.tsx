@@ -5,7 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import { Logo } from '../../../components/Nav';
 import { Row } from './Row';
 import { ShareCornerButton } from '../../../components/ShareJanala';
-import { DownloadsCornerButton } from '../../downloads/presentation/DownloadButton';
+import { useHubDownloads } from '../../downloads/data/hubDownloads';
+import { DownloadsCornerButton, DownloadsRoundButton } from '../../downloads/presentation/DownloadButton';
 import { BackdropMotion } from './BackdropMotion';
 import { Poster } from './TitleCard';
 import { Button, Empty, F, PageLoader, Zone } from '../../../components/ui';
@@ -238,7 +239,7 @@ function HomeLiveMatches() {
           <span className="jl-live-dot h-2.5 w-2.5 rounded-full bg-red-500" />
           <h2 className="text-base font-extrabold tracking-tight text-white md:text-lg">{bn ? 'এখন লাইভ খেলা' : 'Live Matches Now'}</h2>
         </div>
-        <button type="button" onClick={() => nav('/live')} className="text-xs font-bold text-emerald-400 hover:underline">
+        <button type="button" onClick={() => nav('/live')} className="-my-2 -mr-2 px-2 py-3 text-xs font-bold text-emerald-400 hover:underline max-md:text-sm">
           {bn ? 'সব দেখুন →' : 'See all →'}
         </button>
       </div>
@@ -280,6 +281,8 @@ function HomeLiveMatches() {
 export function Home() {
   const lang = useLang();
   const nav = useNavigate();
+  const downloads = useHubDownloads();
+  const hasDownloads = downloads.available && downloads.items.length > 0;
   const baseRows = useStore((s) => s.rows);
   const catalog = useStore((s) => s.catalog);
   const later = useList('later');
@@ -372,7 +375,8 @@ export function Home() {
               >
                 <Bookmark className="h-4 w-4 text-brand" />
               </button>
-              {canPickFiles() && (
+              {/* there is no room for both: the Downloads page has a My videos button too */}
+              {hasDownloads ? <DownloadsRoundButton lang={lang} /> : canPickFiles() && (
                 <button
                   type="button"
                   onClick={() => nav('/myvideos')}
@@ -398,7 +402,8 @@ export function Home() {
         </>
       )}
       <div className="hidden md:block">{heroes.length > 0 && <Hero titles={heroes} />}</div>
-      <div className="relative z-10 mt-5 md:-mt-32">
+      {/* the rows reach up into the big banner; without a banner they start below the Share button (#193) */}
+      <div className={`relative z-10 mt-5 ${heroes.length > 0 ? 'md:-mt-32' : 'md:mt-20'}`}>
         {!homeHidden.has('live-matches') && <HomeLiveMatches />}
         {/* "New: your own videos" once, then the viewer's own videos as a row (same as Janala Next) */}
         {!homeHidden.has('my-videos') && <MyVideosHome />}

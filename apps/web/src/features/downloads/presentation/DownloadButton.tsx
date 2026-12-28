@@ -1,8 +1,15 @@
+/**
+ * The download buttons: the big one on a title page, the small one beside each episode, and the shortcuts to the
+ * Downloads page.
+ * বাটনের চেহারা ও লেখা এখানে; ডাউনলোডের কাজ ../data ফোল্ডারে।
+ */
 import { Check, Download, Loader2, Pause } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { openUrl } from '../../../lib/native';
-import { itemPercent, startHubDownload, useHubDownloads } from '../data/hubDownloads';
+import { settings } from '../../../lib/settings';
+import { toast } from '../../../lib/store';
+import { itemPercent, onPhone, refreshHubDownloads, startHubDownload, useHubDownloads } from '../data/hubDownloads';
 
 interface DownloadButtonProps {
   url: string;
@@ -33,16 +40,8 @@ function triggerDirectDownload(href: string, name: string) {
   openUrl(href);
 }
 
-/**
- * Eye-catching Download button with a 100% full-height liquid progress fill
- * behind the button, sweeping shimmer sheen, glowing leading edge, and dynamic
- * near-completion emerald energy (Brand -> Amber -> Glowing Emerald).
- *
- * - On PC Hub (Windows/Mac/Linux): streams directly to disk via local Hub API
- *   with zero browser popup and live % · MB/s progress.
- * - On Mobile / Web: hands off cleanly to the OS/browser downloader.
- */
-export function DownloadButton({ url, fileName, title, titleKey, subtitle = '', poster, lang }: DownloadButtonProps) {
+/** one file's download: its state, and what a press does (start it, or open the Downloads page when it is already there) */
+function useDownload({ url, fileName, title, titleKey, subtitle = '', poster }: Omit<DownloadButtonProps, 'lang'>) {
   const nav = useNavigate();
   const hub = useHubDownloads();
   const [fallbackDone, setFallbackDone] = useState(false);
@@ -53,20 +52,39 @@ export function DownloadButton({ url, fileName, title, titleKey, subtitle = '', 
   const isDone = existing?.status === 'completed' || fallbackDone;
   const isFailed = existing?.status === 'failed';
   const pct = existing ? itemPercent(existing) : fallbackDone ? 100 : 0;
-  const speed = existing && isActive ? fmtSpeed(existing.speedBps) : '';
 
-  const handlePress = async () => {
-    if (hub.available) {
+  const press = async () => {
+    if (hub.available || (!hub.checked && (await refreshHubDownloads()))) {
       if (existing) {
         nav('/downloads');
         return;
       }
       const ok = await startHubDownload({ url, title, titleKey, subtitle, poster });
-      if (ok) return;
+      if (ok) {
+        if (onPhone()) toast(settings.get().lang === 'bn' ? 'ডাউনলোড শুরু হয়েছে। চলতে থাকবে, জানালা বন্ধ করলেও ✓' : 'Download started. It goes on even when you close Janala ✓');
+        return;
+      }
     }
     triggerDirectDownload(url, fileName);
     setFallbackDone(true);
   };
+
+  return { existing, isActive, isPaused, isDone, isFailed, fallbackDone, pct, press };
+}
+
+/**
+ * Eye-catching Download button with a 100% full-height liquid progress fill
+ * behind the button, sweeping shimmer sheen, glowing leading edge, and dynamic
+ * near-completion emerald energy (Brand -> Amber -> Glowing Emerald).
+ *
+ * - On PC Hub (Windows/Mac/Linux): streams directly to disk via local Hub API
+ *   with zero browser popup and live % · MB/s progress.
+ * - On an Android phone (app 0.43): Android's download service, without leaving Janala.
+ * - On the web and older apps: hands off cleanly to the OS/browser downloader.
+ */
+export function DownloadButton({ url, fileName, title, titleKey, subtitle = '', poster, lang }: DownloadButtonProps) {
+  const { existing, isActive, isPaused, isDone, isFailed, fallbackDone, pct, press: handlePress } = useDownload({ url, fileName, title, titleKey, subtitle, poster });
+  const speed = existing && isActive ? fmtSpeed(existing.speedBps) : '';
 
   const fillGradient = isDone
     ? 'linear-gradient(90deg, rgba(6,95,70,0.34), rgba(5,150,105,0.48))'
@@ -163,6 +181,33 @@ export function DownloadButton({ url, fileName, title, titleKey, subtitle = '', 
   );
 }
 
+/** The small download button beside one episode. It sits inside the episode's own button, so nothing it does may reach that one. */
+export function EpisodeDownload({ lang, ...file }: DownloadButtonProps) {
+  const { isActive, isPaused, isDone, isFailed, pct, press } = useDownload(file);
+  const bn = lang === 'bn';
+  const label = `${bn ? 'ডাউনলোড' : 'Download'} ${file.subtitle ?? ''}`.trim();
+  const stop = (e: SyntheticEvent) => (e.stopPropagation(), e.preventDefault());
+  return (
+    <span
+      role="button"
+      tabIndex={-1}
+      title={label}
+      aria-label={label}
+      onContextMenu={stop}
+      onClick={(e) => (stop(e), void press())}
+      className={`-my-1 -mr-2 grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full transition hover:bg-white/15 active:scale-90 ${isDone ? 'text-emerald-400' : isFailed ? 'text-red-400' : 'text-white/75'}`}
+    >
+      {isDone ? (
+        <Check className="h-5 w-5" />
+      ) : isActive || isPaused ? (
+        <span className="text-[11px] font-bold tabular-nums">{pct}%</span>
+      ) : (
+        <Download className="h-5 w-5" />
+      )}
+    </span>
+  );
+}
+
 /** Compact Home top-bar Downloads button for PC Hub (with live pulsing dot when downloading). */
 export function DownloadsCornerButton({ lang }: { lang: 'bn' | 'en' }) {
   const nav = useNavigate();
@@ -183,6 +228,26 @@ export function DownloadsCornerButton({ lang }: { lang: 'bn' | 'en' }) {
           {activeCount}
         </span>
       )}
+    </button>
+  );
+}
+
+/** Phones: the round button on Home's top row */
+export function DownloadsRoundButton({ lang }: { lang: 'bn' | 'en' }) {
+  const nav = useNavigate();
+  const hub = useHubDownloads();
+  const label = lang === 'bn' ? 'ডাউনলোডস' : 'Downloads';
+  const active = hub.items.some((x) => x.status === 'downloading' || x.status === 'queued');
+  return (
+    <button
+      type="button"
+      onClick={() => nav('/downloads')}
+      title={label}
+      aria-label={label}
+      className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-ink-900 text-white transition active:scale-95"
+    >
+      <Download className="h-4 w-4 text-emerald-400" />
+      {active && <span className="absolute right-0 top-0 h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400" />}
     </button>
   );
 }

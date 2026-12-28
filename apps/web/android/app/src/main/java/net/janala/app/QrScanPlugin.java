@@ -18,6 +18,7 @@ import com.getcapacitor.annotation.PermissionCallback;
 import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
 
+/** Opens the camera to read a QR code (link devices, add a server) and hands the text to the page. Asks for the camera first. */
 @CapacitorPlugin(
     name = "JanalaQr",
     permissions = {

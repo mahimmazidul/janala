@@ -1,3 +1,7 @@
+/**
+ * The first screen of a new install: choose the language, wait for the server check, start.
+ * একবারই দেখায়; পরে settings-এ onboarded = true থাকে।
+ */
 import { CheckCircle2, CircleDashed, Wifi } from 'lucide-react';
 import { useState } from 'react';
 import { AnimatedLogo } from '../../../components/AnimatedLogo';

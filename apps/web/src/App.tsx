@@ -1,9 +1,15 @@
+/**
+ * The app's frame: which address opens which page, the Back button, and the cards that can show on any page
+ * (update card, new internet, restricted device).
+ * নতুন পেজ যোগ: নিচের `lazy(...)` তালিকা আর `<Route>` তালিকা, দুই জায়গায়। পেজের ভেতরের জিনিস features/ ফোল্ডারে।
+ */
 import { refreshSiteLink, siteHost } from './lib/siteLink';
 import { mediaFileOf, niceName, progressKeyOf, takeIncomingVideo } from './lib/localVideos';
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { HashRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Splash } from './components/AnimatedLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { pageFile } from './lib/pageFile';
 import { BottomNav, SideNav } from './components/Nav';
 import { ScanDone } from './features/catalog/presentation/ScanDone';
 import { WhatsNew } from './components/WhatsNew';
@@ -24,18 +30,18 @@ import { settings } from './lib/settings';
 import { useStore } from './lib/store';
 import { Home } from './features/catalog/presentation/HomePage';
 import { Onboarding } from './features/catalog/presentation/OnboardingPage';
-const Browse = lazy(() => import('./features/catalog/presentation/BrowsePage').then((m) => ({ default: m.Browse })));
-const TitlePage = lazy(() => import('./features/catalog/presentation/TitlePage').then((m) => ({ default: m.TitlePage })));
-const Search = lazy(() => import('./features/catalog/presentation/SearchPage').then((m) => ({ default: m.Search })));
-const SettingsPage = lazy(() => import('./features/settings/presentation/SettingsPage').then((m) => ({ default: m.SettingsPage })));
-const MyVideosPage = lazy(() => import('./features/local/presentation/MyVideosPage').then((m) => ({ default: m.MyVideosPage })));
-const CustomizePage = lazy(() => import('./features/settings/presentation/CustomizePage').then((m) => ({ default: m.CustomizePage })));
-const Servers = lazy(() => import('./features/catalog/presentation/ServersPage').then((m) => ({ default: m.Servers })));
-const MyList = lazy(() => import('./features/catalog/presentation/MyListPage').then((m) => ({ default: m.MyList })));
-const Files = lazy(() => import('./features/catalog/presentation/FilesPage').then((m) => ({ default: m.Files })));
-const Live = lazy(() => import('./features/live_tv/presentation/LivePage').then((m) => ({ default: m.Live })));
-const Player = lazy(() => import('./features/playback/presentation/PlayerPage').then((m) => ({ default: m.Player })));
-const DownloadsPage = lazy(() => import('./features/downloads/presentation/DownloadsPage').then((m) => ({ default: m.DownloadsPage })));
+const Browse = lazy(() => pageFile(() => import('./features/catalog/presentation/BrowsePage').then((m) => ({ default: m.Browse }))));
+const TitlePage = lazy(() => pageFile(() => import('./features/catalog/presentation/TitlePage').then((m) => ({ default: m.TitlePage }))));
+const Search = lazy(() => pageFile(() => import('./features/catalog/presentation/SearchPage').then((m) => ({ default: m.Search }))));
+const SettingsPage = lazy(() => pageFile(() => import('./features/settings/presentation/SettingsPage').then((m) => ({ default: m.SettingsPage }))));
+const MyVideosPage = lazy(() => pageFile(() => import('./features/local/presentation/MyVideosPage').then((m) => ({ default: m.MyVideosPage }))));
+const CustomizePage = lazy(() => pageFile(() => import('./features/settings/presentation/CustomizePage').then((m) => ({ default: m.CustomizePage }))));
+const Servers = lazy(() => pageFile(() => import('./features/catalog/presentation/ServersPage').then((m) => ({ default: m.Servers }))));
+const MyList = lazy(() => pageFile(() => import('./features/catalog/presentation/MyListPage').then((m) => ({ default: m.MyList }))));
+const Files = lazy(() => pageFile(() => import('./features/catalog/presentation/FilesPage').then((m) => ({ default: m.Files }))));
+const Live = lazy(() => pageFile(() => import('./features/live_tv/presentation/LivePage').then((m) => ({ default: m.Live }))));
+const Player = lazy(() => pageFile(() => import('./features/playback/presentation/PlayerPage').then((m) => ({ default: m.Player }))));
+const DownloadsPage = lazy(() => pageFile(() => import('./features/downloads/presentation/DownloadsPage').then((m) => ({ default: m.DownloadsPage }))));
 
 function Shell() {
   const nav = useNavigate();
@@ -195,7 +201,7 @@ function Shell() {
         hidden={fullscreen || isTV() || loc.pathname.startsWith('/watch') || loc.pathname.startsWith('/live')}
       />
       <ThemePreviewBar />
-      <main className={fullscreen ? '' : 'pb-20 md:pb-0 md:pl-[4.75rem]'}>
+      <main className={fullscreen ? '' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-[4.75rem]'}>
         <Suspense
           fallback={<div data-page-loader><PageLoader /></div>}
         >
@@ -223,7 +229,7 @@ function Shell() {
       {toast && (
         <div
           key={toast.id}
-          className={`fixed bottom-20 left-1/2 z-[100] max-w-[88vw] -translate-x-1/2 truncate rounded-full px-4 py-2 text-xs font-semibold shadow-2xl ring-1 ring-white/15 backdrop-blur-xl md:bottom-6 ${
+          className={`fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-[100] max-w-[88vw] -translate-x-1/2 truncate rounded-full px-4 py-2 text-xs font-semibold shadow-2xl ring-1 ring-white/15 backdrop-blur-xl md:bottom-6 ${
             toast.kind === 'err' ? 'bg-red-600/95 text-white' : 'bg-zinc-900/95 text-zinc-100'
           }`}
         >
@@ -493,7 +499,7 @@ function UpdateBar() {
   const action = !nat ? L('Show now', 'এখনই দেখুন') : ready ? L('Install', 'ইনস্টল') : browser ? L('Try again', 'আবার চেষ্টা') : L('Update', 'আপডেট');
 
   return (
-    <Zone className="fixed bottom-24 left-1/2 z-40 w-[min(30rem,calc(100vw-1.5rem))] -translate-x-1/2 animate-toastIn overflow-hidden rounded-3xl bg-ink-900/95 shadow-2xl ring-1 ring-white/15 backdrop-blur md:bottom-6">
+    <Zone className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 z-40 w-[min(30rem,calc(100vw-1.5rem))] -translate-x-1/2 animate-toastIn overflow-hidden rounded-3xl bg-ink-900/95 shadow-2xl ring-1 ring-white/15 backdrop-blur md:bottom-6">
       <div className="flex items-start gap-3.5 p-4 pb-3">
         <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand to-red-800 shadow-lg shadow-brand/30">
           <svg viewBox="0 0 24 24" className="h-6 w-6 text-white" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

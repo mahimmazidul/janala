@@ -70,12 +70,15 @@ public class JanalaPlayerActivity extends Activity implements NextChrome.Host, P
     private final Runnable hideHud = () -> { if (hud != null) hud.setVisibility(View.GONE); };
     private final Runnable hideControls = () -> setControls(false);
     private final Runnable resetSkip = () -> skipSecs = 0;
+    /** films and episodes only */
+    private LastSpot spot;
     /** the seek bar and time follow the video twice a second */
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (player != null && chrome != null) {
                 long d = player.getDuration();
                 chrome.setTime(player.getCurrentPosition(), d == C.TIME_UNSET ? 0 : d);
+                if (spot != null && player.isPlaying()) spot.playing(player.getCurrentPosition(), d == C.TIME_UNSET ? 0 : d);
             }
             ui.postDelayed(this, 500);
         }
@@ -102,6 +105,7 @@ public class JanalaPlayerActivity extends Activity implements NextChrome.Host, P
         subOrder = MyLang.list(in.getStringExtra("subLangs"));
         subBlock = MyLang.list(in.getStringExtra("subBlock"));
         videoKey = in.getStringExtra("key");
+        spot = live ? null : new LastSpot(this, in);
         if (videoKey == null || videoKey.isEmpty()) videoKey = url;
 
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
@@ -192,6 +196,7 @@ public class JanalaPlayerActivity extends Activity implements NextChrome.Host, P
             @Override public void onTracksChanged(Tracks tracks) {
                 if (selectMine) selectMyTrack(tracks);
                 if (!langDone && !tracks.getGroups().isEmpty()) { langDone = true; avoidBlocked(tracks); }
+                if (isLive && !tracks.getGroups().isEmpty()) chrome.setLiveTracks(choices(tracks, C.TRACK_TYPE_AUDIO) > 1, choices(tracks, C.TRACK_TYPE_TEXT) > 0);
             }
             @Override public void onIsPlayingChanged(boolean playing) {
                 chrome.setPlaying(playing);
@@ -420,6 +425,20 @@ public class JanalaPlayerActivity extends Activity implements NextChrome.Host, P
         updateAutoPip(player != null && (playAfterPick || player.isPlaying()));
     }
 
+    private static int choices(Tracks tracks, int type) {
+        int n = 0;
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != type) continue;
+            for (int i = 0; i < g.length; i++) {
+                Format f = g.getTrackFormat(i);
+                // ExoPlayer lists a nameless caption track for every live stream, also when there is none
+                boolean guess = "application/cea-608".equals(f.sampleMimeType) && f.language == null && f.label == null;
+                if (g.isTrackSupported(i) && !guess) n++;
+            }
+        }
+        return n;
+    }
+
     private List<NextChrome.Row> trackRows(int type) {
         List<NextChrome.Row> out = new ArrayList<>();
         int n = 0;
@@ -534,7 +553,17 @@ public class JanalaPlayerActivity extends Activity implements NextChrome.Host, P
         try { player.setPlaybackSpeed(2f); } catch (Exception ignored) { return; }
         mode = 5;
         v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-        showHud("2×  ▶▶", 0);
+        smallHud(true);
+        showHud("2× ▶▶", 0);
+    }
+
+    /** the "2×" note is small and close to the top edge, so it doesn't cover the picture */
+    private void smallHud(boolean small) {
+        hud.setTextSize(small ? 12 : 16);
+        hud.setPadding(dp(small ? 10 : 18), dp(small ? 4 : 10), dp(small ? 10 : 18), dp(small ? 4 : 10));
+        FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) hud.getLayoutParams();
+        p.topMargin = dp(small ? 16 : 80);
+        hud.setLayoutParams(p);
     }
 
     private void endFast() {
@@ -542,7 +571,8 @@ public class JanalaPlayerActivity extends Activity implements NextChrome.Host, P
         mode = 0;
         try { player.setPlaybackSpeed(rate); } catch (Exception ignored) { }
         ui.removeCallbacks(hideHud);
-        ui.post(hideHud);
+        hideHud.run();
+        smallHud(false);
     }
 
     /** drag sideways = seek, right side up/down = volume, left side = brightness, double-tap sides = ±10 s */
@@ -759,6 +789,7 @@ public class JanalaPlayerActivity extends Activity implements NextChrome.Host, P
     @Override protected void onPause() {
         super.onPause();
         if (!inPip() && player != null) player.pause();
+        if (spot != null && player != null && !isFinishing()) spot.keep(player.getCurrentPosition(), player.getDuration() == C.TIME_UNSET ? 0 : player.getDuration());
     }
 
     @Override protected void onStop() {

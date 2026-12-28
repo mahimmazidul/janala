@@ -1,10 +1,13 @@
 /** Native extras: voice search, external player, Android back button. All optional. */
 import { registerPlugin } from '@capacitor/core';
+import type { HttpRequest, HttpResponse } from '@janala/core';
 import { App } from '@capacitor/app';
 import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 import { isAndroid, platform } from './platform';
+import type { LiveFail } from '@janala/core';
 import { holdHealth } from './channelHealth';
 import { settings } from './settings';
+import { nativeTime } from './usage';
 import { LIVE_MAX_CHARS, trimLive, type LiveList } from './liveTrim';
 export type { LiveList };
 
@@ -70,16 +73,46 @@ const ExternalPlayer = registerPlugin<ExternalPlayerPlugin>('ExternalPlayer');
 interface NativePlayerPlugin {
   play(o: { url: string; speed?: number; key?: string; audioLangs?: string; audioBlock?: string; subLangs?: string; subBlock?: string; title?: string; startSec?: number; engine?: 'vlc' | 'exo' | 'mx' | 'vlcapp' | 'ask'; subs?: { url: string; label: string }[]; hasNext?: boolean; lang?: string }): Promise<{ position: number; duration: number; reason: string }>;
   /** live TV: the channel the page found for a "liveTune" event, played in the open player */
-  liveOpen(o: { n: number; url: string; liveAlt: boolean }): Promise<void>;
+  liveOpen(o: { n: number; url: string; liveAlt: boolean }): Promise<void>; // url '' = no copy left (0.40)
   saveText(o: { name: string; text: string }): Promise<void>;
-  addListener(event: 'liveTune', fn: (e: { key: string; n: number }) => void): Promise<{ remove(): Promise<void> }>;
+  /** the start of a server's answer (0.41) */
+  ask(o: { url: string; method: string; headers: Record<string, string>; timeoutMs: number; maxBytes: number }): Promise<HttpResponse>;
+  lastSpot(): Promise<Partial<LastSpot>>; // 0.46
+  addListener(event: 'liveFav', fn: (e: { key: string; on: boolean }) => void): Promise<{ remove(): Promise<void> }>; // 0.43
+  addListener(event: 'liveTune', fn: (e: { key: string; n: number; why?: LiveFail; playedMs?: number }) => void): Promise<{ remove(): Promise<void> }>;
 }
 const NativePlayer = registerPlugin<NativePlayerPlugin>('NativePlayer');
+
+let noAsk = false;
+/** Android: reads only the start of the answer. null = the installed app is older than 0.41 */
+export async function askStart(q: HttpRequest): Promise<HttpResponse | null> {
+  if (noAsk) return null;
+  try {
+    return await NativePlayer.ask({ url: q.url, method: q.method ?? 'GET', headers: q.headers ?? {}, timeoutMs: q.timeoutMs ?? 15000, maxBytes: q.maxBytes ?? 4096 });
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'UNIMPLEMENTED') throw e;
+    noAsk = true;
+    return null;
+  }
+}
+
+interface LastSpot { key: string; title: string; more: boolean; pos: number; dur: number; at: number }
+/** Android, from 0.46: where the video was that was open when the app was closed (swiped away, or closed by Android) */
+export async function lastSpot(): Promise<LastSpot | null> {
+  if (!isAndroid()) return null;
+  try {
+    const s = await NativePlayer.lastSpot();
+    return s.key && s.pos && s.at ? (s as LastSpot) : null;
+  } catch {
+    return null; // an older app
+  }
+}
 
 /** Android: play in Janala's built-in ExoPlayer (all codecs, audio & subtitle tracks). null = not available. */
 export async function playNative(o: { url: string; speed?: number; key?: string; audioLangs?: string; audioBlock?: string; subLangs?: string; subBlock?: string; title?: string; startSec?: number; engine?: 'vlc' | 'exo' | 'mx' | 'vlcapp' | 'ask'; subs?: { url: string; label: string }[]; hasNext?: boolean; lang?: string; qualities?: string[]; qualityCur?: number; liveAlt?: boolean; live?: LiveList }) {
   if (!isAndroid() || settings.get().nativePlayer === false) return null;
   const release = holdHealth(); // background checks wait until the player closes
+  const closed = nativeTime();
   try {
     return await NativePlayer.play(o);
   } catch (e) {
@@ -88,24 +121,35 @@ export async function playNative(o: { url: string; speed?: number; key?: string;
     return null;
   } finally {
     release();
+    closed();
   }
 }
 
-/** The big player with a channel list. [tune] is asked for a channel's address each time the viewer picks another one there. */
+/** The big player with a channel list. [tune] is asked for a channel's address each time the viewer picks another one there,
+ *  and (with [failed], from app 0.40) when the copy that plays there fails; null = no copy left. [watchedMs]: how long the copy
+ *  before it showed a picture (from 0.41). [onFav]: a heart was pressed in the list there (from 0.43). */
 export async function playNativeLive(
   o: Parameters<typeof playNative>[0] & { live: LiveList },
-  tune: (key: string) => Promise<{ url: string; liveAlt: boolean } | null>,
+  tune: (key: string, failed: { why: LiveFail; playedMs: number } | undefined, watchedMs: number) => Promise<{ url: string; liveAlt: boolean } | null>,
+  onFav: (key: string, on: boolean) => void,
 ) {
   if (!isAndroid()) return null;
-  const sub = await NativePlayer.addListener('liveTune', ({ key, n }) => {
-    void tune(key).then((r) => r && NativePlayer.liveOpen({ n, ...r })).catch(() => {});
+  const sub = await NativePlayer.addListener('liveTune', ({ key, n, why, playedMs }) => {
+    void tune(key, why && { why, playedMs: playedMs ?? 0 }, playedMs ?? 0)
+      .then((r) => NativePlayer.liveOpen({ n, ...(r ?? { url: '', liveAlt: false }) }))
+      .catch(() => {});
   }).catch(() => null);
+  const hearts = await NativePlayer.addListener('liveFav', (e) => onFav(e.key, e.on)).catch(() => null);
   try {
     // 0.38 keeps the list out of what Android saves; older apps closed when it was long
     const { nativeLevel } = await import('./updater');
-    return await playNative((await nativeLevel()) >= 38 ? o : { ...o, live: trimLive(o.live) });
+    const level = await nativeLevel();
+    // before 0.43 an empty Favourites had no words to explain itself
+    const live = level >= 43 ? o.live : { ...o.live, tabs: o.live.tabs.filter((x) => x.at.length > 0) };
+    return await playNative({ ...o, live: level >= 38 ? live : trimLive(live) });
   } finally {
     void sub?.remove();
+    void hearts?.remove();
   }
 }
 

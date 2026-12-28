@@ -1,3 +1,7 @@
+/**
+ * The Movies and Series pages: category and year buttons above a grid of posters, newest first.
+ * ক্যাটাগরি বাটন: CATS (id, English, বাংলা)। একবারে কত পোস্টার: PAGE।
+ */
 import { byCategory, freshness } from '@janala/core';
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { useEffect, useMemo } from 'react';

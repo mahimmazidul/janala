@@ -1,3 +1,8 @@
+/**
+ * Three things that share this file: linking devices with a QR or PIN, the Support cards and popups (payment, thank
+ * you, themes), and the feedback box with its reply.
+ * লেখা বদলাতে বাংলা লেখাটা দিয়ে খুঁজুন। মতামতের সর্বোচ্চ অক্ষর: FEEDBACK_MAX (সার্ভারের সীমার সমান রাখুন)।
+ */
 import { Camera, RefreshCw, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -271,7 +276,7 @@ export function LinkDevicesCard() {
               {st.pairPin ? (
                 <F
                   onPress={() => copyText(st.pairPin, bn ? '৪ ডিজিট কোড' : '4-digit code', bn)}
-                  className="rounded-lg bg-white/10 px-2 py-1 text-xs font-bold text-white hover:bg-white/20"
+                  className="rounded-lg bg-white/10 px-2 py-1 text-xs font-bold text-white hover:bg-white/20 max-md:px-3 max-md:py-3"
                 >
                   {bn ? 'কপি' : 'Copy'}
                 </F>
@@ -279,9 +284,9 @@ export function LinkDevicesCard() {
               <F
                 title="Refresh code"
                 onPress={() => createPairPin(true)}
-                className="rounded-lg bg-white/10 p-1.5 text-white/80 hover:bg-white/20"
+                className="rounded-lg bg-white/10 p-1.5 text-white/80 hover:bg-white/20 max-md:p-3"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw className="h-3.5 w-3.5 max-md:h-4 max-md:w-4" />
               </F>
             </div>
           </div>
@@ -601,6 +606,9 @@ export function triggerSupportPopupPreview() {
   openPopupListeners.forEach((f) => f());
 }
 
+/** longer feedback is cut off by the server */
+const FEEDBACK_MAX = 500;
+
 function QuickFeedbackBox({ bn }: { bn: boolean }) {
   const [mood, setMood] = useState<'love' | 'good' | 'idea'>('love');
   const [name, setName] = useState(() => getSavedUserName());
@@ -641,7 +649,7 @@ function QuickFeedbackBox({ bn }: { bn: boolean }) {
           <F
             key={id}
             onPress={() => setMood(id)}
-            className={`[&.is-focused]:ring-2 [&.is-focused]:ring-white rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+            className={`[&.is-focused]:ring-2 [&.is-focused]:ring-white rounded-full px-3.5 py-2.5 text-xs font-bold transition ${
               mood === id ? 'bg-amber-400 text-black' : 'bg-white/10 text-white/75 hover:bg-white/20'
             }`}
           >
@@ -655,22 +663,23 @@ function QuickFeedbackBox({ bn }: { bn: boolean }) {
         onChange={(e) => setName(e.target.value)}
         maxLength={50}
         placeholder={bn ? 'আপনার নাম * (আবশ্যিক)' : 'Your name * (required)'}
-        className="w-full rounded-xl bg-ink-800 px-3 py-1.5 text-xs text-white ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-amber-400"
+        className="w-full rounded-xl bg-ink-800 px-3 py-2.5 text-sm text-white ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-amber-400"
       />
       </FocusWrap>
-      <div className="flex gap-2">
-        <FocusWrap className="w-full min-w-0 flex-1 rounded-xl">
-        <input
+        <FocusWrap className="w-full rounded-xl">
+        <textarea
+          rows={6}
+          maxLength={FEEDBACK_MAX}
           value={msg}
           onChange={(e) => setMsg(e.target.value)}
           placeholder={bn ? 'মতামত বা নতুন ফিচার লিখুন…' : 'Write feedback or feature request…'}
-          className="min-w-0 flex-1 rounded-xl bg-ink-800 px-3 py-1.5 text-xs text-white ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-amber-400"
+          className="block w-full resize-y rounded-xl bg-ink-800 px-3 py-2.5 text-base leading-relaxed text-white ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-amber-400"
         />
         </FocusWrap>
-        <Button variant="glass" className="shrink-0 !px-3 !py-1.5 text-xs font-bold" onPress={() => void onSend()}>
+        <p className="text-right text-[11px] text-white/50">{msg.length} / {FEEDBACK_MAX}</p>
+        <Button variant="glass" className="w-full justify-center !py-2.5 text-sm font-bold" onPress={() => void onSend()}>
           {busy ? '…' : bn ? 'পাঠান' : 'Send'}
         </Button>
-      </div>
     </div>
   );
 }
@@ -1113,7 +1122,7 @@ export function ThemePreviewBar() {
   if (st.previewLeft <= 0) return null;
   const th = JANALA_THEMES.find((x) => x.id === st.theme) || JANALA_THEMES[0];
   return (
-    <div className="fixed bottom-20 left-1/2 z-[96] flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 rounded-2xl bg-ink-900/95 px-3.5 py-2 shadow-2xl md:bottom-5" style={{ border: `1.5px solid ${th.accent}` }}>
+    <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-[96] flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 rounded-2xl bg-ink-900/95 px-3.5 py-2 shadow-2xl md:bottom-5" style={{ border: `1.5px solid ${th.accent}` }}>
       <span className="truncate text-xs font-extrabold text-white">
         👁 {bn ? `প্রিভিউ: ${th.bn} · ${st.previewLeft} সে` : `Previewing ${th.en} · ${st.previewLeft}s`}
       </span>
@@ -1532,7 +1541,7 @@ export function FloatingSupportFeedbackDock({ hidden = false }: { hidden?: boole
       onPress={() => triggerSupportPopupPreview()}
       aria-label={bn ? 'সাপোর্ট ও ফিডব্যাক' : 'Support & Feedback'}
       title={bn ? 'সাপোর্ট ও ফিডব্যাক' : 'Support & Feedback'}
-      className="fixed bottom-[4.75rem] right-3 z-40 inline-flex items-center gap-2 rounded-full border border-pink-400/35 bg-[#12121a]/90 px-3.5 py-2 text-xs font-bold text-white shadow-[0_10px_30px_rgba(0,0,0,0.65)] backdrop-blur-xl transition hover:scale-[1.03] hover:border-pink-400/65 hover:bg-[#191624] active:scale-95 md:bottom-5 md:right-6"
+      className="fixed bottom-[calc(4.9rem+env(safe-area-inset-bottom))] right-3 z-40 inline-flex items-center gap-2 rounded-full border border-pink-400/35 bg-[#12121a]/90 px-3.5 py-2 max-md:px-4 max-md:py-3 text-xs font-bold text-white shadow-[0_10px_30px_rgba(0,0,0,0.65)] backdrop-blur-xl transition hover:scale-[1.03] hover:border-pink-400/65 hover:bg-[#191624] active:scale-95 md:bottom-5 md:right-6"
     >
       <span className="inline-flex items-center gap-1 text-pink-300">
         <span>❤️</span>

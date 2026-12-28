@@ -1,10 +1,22 @@
 /** Picks the HTTP client that can read BDIX servers on this platform. */
 import { CapacitorHttp } from '@capacitor/core';
 import { fetchClient, MAX_BODY, type HttpClient, type HttpResponse } from '@janala/core';
+import { askStart } from './native';
 import { platform } from './platform';
+import { within } from './serverCheck';
 import { settings } from './settings';
 
-const nativeClient: HttpClient = async (req) => {
+let level: Promise<number> | null = null;
+/** from 0.44 the app reads the start of 48 answers at once; before that 8, too few for a server check */
+export const asksMany = async () => (await (level ??= import('./updater').then((u) => u.nativeLevel()))) >= 44;
+
+const nativeClient: HttpClient = (req) => (req.deadlineMs ? within(nativeRequest(req), req.deadlineMs) : nativeRequest(req));
+
+const nativeRequest: HttpClient = async (req) => {
+  if (req.maxBytes && (!req.deadlineMs || (await asksMany()))) {
+    const r = await askStart(req);
+    if (r) return r;
+  }
   const res = await CapacitorHttp.request({
     url: req.url,
     method: req.method ?? 'GET',

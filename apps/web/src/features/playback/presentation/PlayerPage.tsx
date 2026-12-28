@@ -19,7 +19,6 @@ import { isAndroid, isTV } from '../../../lib/platform';
 import { step, videoFailed } from '../../../lib/problems';
 import { settings, SPEEDS } from '../../../lib/settings';
 import { toast, useStore, resumeAt } from '../../../lib/store';
-import { trackMinutes } from '../../../lib/usage';
 import { versions } from '../../../lib/quality';
 import { getMySub, saveMySub } from '../../../lib/mySubs';
 import { OpenInPlayer } from '../../../components/OpenInPlayer';
@@ -332,13 +331,16 @@ export function Player() {
   barShownRef.current = ui || !playing || !!menu || speedMenu || qMenu;
   const startAt = useRef(pb ? resumeAt(useStore.getState().progress[pb.progressKey]) : 0);
   const last = useRef<{ pos: number; dur: number } | null>(null);
+  /** another episode comes after this one */
+  const more = useRef(false);
+  useEffect(() => void (more.current = !!pb?.next?.()), [pb]);
 
   // Remember where you stopped: every 5 s, when paused, and the moment you leave the player.
   useEffect(() => {
     if (!pb) return;
     const save = (flush = false) => {
       const l = last.current;
-      if (l && l.pos > 3) saveProgress(pb.progressKey, { pos: l.pos, dur: l.dur, at: Date.now(), label: pb.label }, flush);
+      if (l && l.pos > 3) saveProgress(pb.progressKey, { pos: l.pos, dur: l.dur, at: Date.now(), label: pb.label, more: more.current }, flush);
     };
     const id = window.setInterval(save, 5000);
     const onHide = () => save(true);
@@ -388,7 +390,7 @@ export function Player() {
       // Android phone / TV: Janala's own ExoPlayer — plays MKV/HEVC and switches embedded audio & subtitles
       setNative(true);
       const withOnline = pb.imdbId ? Promise.race([onlineSubs(pb.imdbId, pb.type ?? 'movie', pb.season, pb.episode), new Promise<OnlineSub[]>((ok) => setTimeout(() => ok([]), 4000))]) : Promise.resolve([] as OnlineSub[]);
-      const run = (p: Playback, extra: OnlineSub[], from: number, engine = settings.get().playerEngine, t0 = Date.now()): Promise<void> =>
+      const run = (p: Playback, extra: OnlineSub[], from: number, engine = settings.get().playerEngine): Promise<void> =>
         playNative({
           url: p.file.url,
           key: p.progressKey,
@@ -409,15 +411,14 @@ export function Player() {
           qualityCur: Math.max(0, versions(p.file, p.alternatives).findIndex((x) => x.file.url === p.file.url)),
         }).then((r) => {
           if (!r) return setNative(false); // plugin missing (old APK) → web player
-          trackMinutes(Math.round((Date.now() - t0) / 60_000)); // time spent in the native player
           if (r.reason === 'missing') {
             // the chosen player app isn't on this device → Janala's own player this time
             toast('MX Player / VLC is not installed — playing in Janala', 'err');
             return run(p, extra, from, 'vlc');
           }
           // played to the end (or "Next Ep." near the end) → fully watched; otherwise remember where it stopped
-          if (r.reason === 'ended' || (r.duration > 0 && r.position > 0 && (r.position >= r.duration * 0.92 || r.duration - r.position <= 180))) markWatched(p.progressKey, r.position, r.duration, p.label);
-          else if (r.position > 3) saveProgress(p.progressKey, { pos: r.position, dur: r.duration, at: Date.now(), label: p.label }, true);
+          if (r.reason === 'ended' || (r.duration > 0 && r.position > 0 && (r.position >= r.duration * 0.92 || r.duration - r.position <= 180))) markWatched(p.progressKey, r.position, r.duration, p.label, !!p.next?.());
+          else if (r.position > 3) saveProgress(p.progressKey, { pos: r.position, dur: r.duration, at: Date.now(), label: p.label, more: !!p.next?.() }, true);
           // another video was started while this one was in the PiP window: its spot is saved, the new one owns the screen
           if (r.reason === 'replaced') return;
           // another quality picked inside the player → reopen that version from the same moment
@@ -564,7 +565,7 @@ export function Player() {
           onState={(p) => {
             setPlaying(p);
             setFlash({ id: Date.now(), playing: p });
-            if (!p && last.current && pb) saveProgress(pb.progressKey, { ...last.current, at: Date.now(), label: pb.label });
+            if (!p && last.current && pb) saveProgress(pb.progressKey, { ...last.current, at: Date.now(), label: pb.label, more: more.current });
           }}
           onTime={(p, d) => {
             setPos(p);
@@ -591,7 +592,7 @@ export function Player() {
         onState={(p) => {
           setPlaying(p);
           setFlash({ id: Date.now(), playing: p });
-          if (!p && last.current && pb) saveProgress(pb.progressKey, { ...last.current, at: Date.now(), label: pb.label });
+          if (!p && last.current && pb) saveProgress(pb.progressKey, { ...last.current, at: Date.now(), label: pb.label, more: more.current });
         }}
         onTime={(p, d) => {
           setPos(p);
@@ -750,7 +751,7 @@ export function Player() {
                         const bn = settings.get().lang === 'bn';
                         if (r.ok) {
                           v.current?.pause();
-                          if (at > 3) saveProgress(pb.progressKey, { pos: at, dur: v.current?.duration || 0, at: Date.now(), label: pb.label }, true);
+                          if (at > 3) saveProgress(pb.progressKey, { pos: at, dur: v.current?.duration || 0, at: Date.now(), label: pb.label, more: more.current }, true);
                           toast(bn ? `${r.name}-এ খোলা হয়েছে` : `Opened in ${r.name}`);
                           nav(-1);
                         } else toast(bn ? 'প্লেয়ারটা চালু হলো না' : 'That player did not start', 'err');

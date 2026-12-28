@@ -1,3 +1,7 @@
+/**
+ * One sideways row of posters with its title and "See all". Used by Home and other pages.
+ * কোন কোন সারি আসবে তা packages/core/src/catalog.ts-এর ROWS-এ।
+ */
 import type { Row as RowT } from '@janala/core';
 import { ChevronRight, X } from 'lucide-react';
 import { memo } from 'react';
@@ -25,7 +29,7 @@ export const Row = memo(function Row({ row, onRowFocus }: { row: RowT; onRowFocu
           <F
             onFocused={onRowFocus}
             onPress={() => nav('/browse/' + row.id)}
-            className="flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-white/60 hover:text-white [&.is-focused]:bg-white/15 [&.is-focused]:text-white [&.is-focused]:ring-2 [&.is-focused]:ring-white"
+            className="flex items-center gap-1 rounded-lg px-2 py-1 text-sm max-md:-my-2 max-md:-mr-2 max-md:py-3 text-white/60 hover:text-white [&.is-focused]:bg-white/15 [&.is-focused]:text-white [&.is-focused]:ring-2 [&.is-focused]:ring-white"
           >
             {lang === 'bn' ? 'সব দেখুন' : 'See all'} <ChevronRight className="h-4 w-4" />
           </F>

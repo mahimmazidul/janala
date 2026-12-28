@@ -1,3 +1,7 @@
+/**
+ * Every fixed word of the app, in Bangla (`bn`) and English (`en`). Use: t('play').
+ * লেখা বদলাতে শুধু উদ্ধৃতি চিহ্নের ভেতরটা বদলান। নতুন শব্দ bn আর en দুই জায়গাতেই একই নামে দিন।
+ */
 import { useSyncExternalStore } from 'react';
 import { settings } from './settings';
 

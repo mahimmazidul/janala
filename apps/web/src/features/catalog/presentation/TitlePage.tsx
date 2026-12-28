@@ -1,3 +1,8 @@
+/**
+ * The page of one movie or series: story, rating, every copy on every server, seasons and episodes. Also decides which
+ * copy comes first.
+ * কোন কোয়ালিটি আগে আসবে: QUAL_SCORE (বড় সংখ্যা আগে)।
+ */
 import type { Episode, MediaFile } from '@janala/core';
 import { ArrowLeft, Bookmark, BookmarkCheck, Film, Heart, Play, Server, Star, X, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -8,11 +13,13 @@ import { Button, Chip, Empty, F, Spinner, Zone } from '../../../components/ui';
 import { ensureMeta, markUnwatched, markWatched, resolveTitle, type SourceOption } from '../../../lib/engine';
 import { t, useLang } from '../../../lib/i18n';
 import { isTV } from '../../../lib/platform';
-import { DownloadButton } from '../../downloads/presentation/DownloadButton';
+import { DownloadButton, EpisodeDownload } from '../../downloads/presentation/DownloadButton';
 import { OpenInPlayer } from '../../../components/OpenInPlayer';
 import { setPlayback, type Playback } from '../../playback/presentation/PlayerPage';
 import { BackdropMotion } from './BackdropMotion';
+import { TrailerFrame } from './TrailerFrame';
 import { useStore, isWatched, resumeAt, toast, watchedRatio } from '../../../lib/store';
+import { continueTitles, goOnWith } from '../../../lib/continueRow';
 import { pauseBgMusic, resumeBgMusic } from '../../../lib/bgMusic';
 import { toggleList, useList } from '../../../lib/mylist';
 import { isFavServer as isFav, settings, toggleFavServer } from '../../../lib/settings';
@@ -108,7 +115,6 @@ export function TitlePage() {
 
   const cur = opts[sel];
   const seasons = useMemo(() => [...new Set(cur?.episodes?.map((e) => e.season) ?? [])], [cur]);
-  const curSeason = season ?? seasons[0] ?? 1;
 
   if (!title) return <Empty icon={<Server className="h-8 w-8" />} title={t('noResults')} />;
   const m = title.meta;
@@ -159,14 +165,14 @@ export function TitlePage() {
     return { total: eps.length, seen: eps.filter((ep) => isWatched(epProg(se, ep))).length, eps };
   };
   // up next = the first unwatched episode after the last one touched in this season (or the half-watched one)
-  const upNext = (se: number): number | undefined => {
-    const eps = seasonEps(se);
-    let lastAt = 0, idx = -1;
-    eps.forEach((ep, i) => { const p = epProg(se, ep); if (p && p.at > lastAt) { lastAt = p.at; idx = i; } });
-    if (idx < 0) return undefined;
-    if (!isWatched(epProg(se, eps[idx]))) return eps[idx];
-    return eps.slice(idx + 1).find((ep) => !isWatched(epProg(se, ep)));
-  };
+  const upNext = (se: number): number | undefined => goOnWith(seasonEps(se), (ep) => epProg(se, ep));
+  // the big button and the open season go on where the viewer is, not at the first episode
+  const inOrder = [...(cur?.episodes ?? [])].sort((a, b) => a.season - b.season || a.episode - b.episode);
+  const goOn = goOnWith(inOrder, (e) => epProg(e.season, e.episode));
+  const mainEp = goOn ?? firstEp;
+  const curSeason = season ?? mainEp?.season ?? 1;
+  // marked by hand: a series that isn't in "Continue watching" isn't put there
+  const inRow = continueTitles(Object.fromEntries(Object.entries(progress).filter(([k]) => k.startsWith(title.key + '|')))).size > 0;
   const resumeEntry = Object.entries(progress).filter(([k]) => k.startsWith(title.key + '|')).sort((a, b) => b[1].at - a[1].at)[0];
 
   return (
@@ -228,9 +234,9 @@ export function TitlePage() {
                   {resumeEntry ? t('resume') : t('play')}
                 </Button>
               ) : (
-                firstEp && (
-                  <Button autoFocus icon={<Play className="h-5 w-5 fill-current" />} onPress={() => { const ef = epFiles(firstEp); play(ef[0] ?? firstEp.files[0], firstEp.title, ef.slice(1), firstEp); }} className="px-8 text-base">
-                    {t('play')} S{firstEp.season} E{firstEp.episode}
+                mainEp && (
+                  <Button autoFocus icon={<Play className="h-5 w-5 fill-current" />} onPress={() => { const ef = epFiles(mainEp); play(ef[0] ?? mainEp.files[0], goOn ? `S${goOn.season} E${goOn.episode}` : mainEp.title, ef.slice(1), mainEp); }} className="px-8 text-base">
+                    {goOn ? t('resume') : t('play')} S{mainEp.season} E{mainEp.episode}
                   </Button>
                 )
               )}
@@ -369,7 +375,7 @@ export function TitlePage() {
                           onLongPress={() => {
                             const k = `${title.key}|${e.season}x${e.episode}`, lb = `${title.title} · S${e.season} E${e.episode}`;
                             if (seen) markUnwatched(k, lb);
-                            else markWatched(k, p?.dur ?? 0, p?.dur ?? 0, lb);
+                            else markWatched(k, p?.dur ?? 0, p?.dur ?? 0, lb, inRow && inOrder.indexOf(e) < inOrder.length - 1);
                             toast(seen ? t('markedUnwatched') : t('markedWatched'));
                           }}
                           title={t('holdToMark')}
@@ -394,6 +400,20 @@ export function TitlePage() {
                               </span>
                             )}
                           </span>
+                          {!isTV() && (() => {
+                            const f = epFiles(e)[0] ?? e.files[0];
+                            return f && (
+                              <EpisodeDownload
+                                url={f.url}
+                                fileName={f.name || `${title.title} S${e.season}E${e.episode}.mp4`}
+                                title={title.title}
+                                titleKey={title.key}
+                                subtitle={`S${e.season} E${e.episode}`}
+                                poster={title.poster}
+                                lang={lang}
+                              />
+                            );
+                          })()}
                           {part > 0 && <span className="absolute bottom-0 left-0 h-1 bg-brand" style={{ width: `${Math.max(4, part * 100)}%` }} />}
                         </F>
                       );
@@ -422,13 +442,7 @@ export function TitlePage() {
               </F>
             </div>
             <div className="aspect-video w-full bg-black">
-              <iframe
-                src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(m.trailer)}?autoplay=1&rel=0`}
-                title="Trailer"
-                allow="autoplay; encrypted-media; fullscreen"
-                allowFullScreen
-                className="h-full w-full border-0"
-              />
+              <TrailerFrame id={m.trailer} picture={m.backdrop} bn={lang === 'bn'} />
             </div>
           </div>
         </div>

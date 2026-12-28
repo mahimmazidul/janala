@@ -75,7 +75,6 @@ public class NativePlayerPlugin extends Plugin {
         final LiveChans chans = exo ? null : LiveChans.parse(call.getObject("live"));
         // Android saves the call's data when the page behind the player stops, and closes the app when that is over 1 MB
         call.getData().remove("live");
-        self = new WeakReference<>(this);
         // a player still open (PiP window) closes first and saves its spot, then this one opens (#92)
         PlayerSlot.replaceThen(() -> {
             LiveChans.put(chans);
@@ -83,23 +82,65 @@ public class NativePlayerPlugin extends Plugin {
         });
     }
 
+    /** the video that was open when the app was closed, once; empty = none */
+    @PluginMethod
+    public void lastSpot(PluginCall call) { call.resolve(LastSpot.take(getContext())); }
+
     private static WeakReference<NativePlayerPlugin> self = new WeakReference<>(null);
 
-    /** the viewer picked another channel in the player: the page finds its address and answers with liveOpen */
-    static void liveTune(String key, int n) {
+    @Override public void load() { self = new WeakReference<>(this); }
+
+    /** the live player's questions to the page (LivePlayerTest answers them itself) */
+    interface Page {
+        /**
+         * The address to play now, answered with liveOpen. why = null: the viewer picked this channel (playedMs: how long the one
+         * before it showed a picture). Otherwise the copy that
+         * plays failed: the next one, or an empty address when none is left.
+         */
+        void ask(String key, int n, String why, long playedMs);
+    }
+
+    /** a heart pressed in the full-screen list: the page keeps the favourites */
+    static void fav(String key, boolean on) {
+        NativePlayerPlugin p = self.get();
+        if (p == null) return;
+        JSObject o = new JSObject();
+        o.put("key", key);
+        o.put("on", on);
+        p.notifyListeners("liveFav", o);
+    }
+
+    static Page page = (key, n, why, playedMs) -> {
         NativePlayerPlugin p = self.get();
         if (p == null) return;
         JSObject o = new JSObject();
         o.put("key", key);
         o.put("n", n);
+        if (why != null) o.put("why", why);
+        o.put("playedMs", playedMs);
         p.notifyListeners("liveTune", o);
+    };
+
+    /**
+     * The page behind the full-screen live player still finds the next channel's address and checks channels. Android stops
+     * a page nobody sees after about two minutes (measured: a 4 s timer took 100 to 160 s, later no answer at all), so the
+     * page is told that it is on screen as long as the player is.
+     */
+    static void pageAwake(boolean on) {
+        NativePlayerPlugin p = self.get();
+        if (p == null || p.getBridge() == null) return;
+        android.webkit.WebView w = p.getBridge().getWebView();
+        if (w != null) w.post(() -> w.dispatchWindowVisibilityChanged(on ? android.view.View.VISIBLE : android.view.View.GONE));
     }
 
     @PluginMethod
     public void liveOpen(PluginCall call) {
         String url = call.getString("url");
         JanalaVlcActivity a = JanalaVlcActivity.front.get();
-        if (a != null && url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+        if (a != null && "".equals(url)) {
+            int n = call.getInt("n", 0);
+            a.runOnUiThread(() -> a.liveNone(n));
+        } else if (a != null && url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
             int n = call.getInt("n", 0);
             boolean alt = Boolean.TRUE.equals(call.getBoolean("liveAlt", false));
             a.runOnUiThread(() -> a.liveOpen(n, url, alt));
@@ -235,9 +276,10 @@ public class NativePlayerPlugin extends Plugin {
     @ActivityCallback
     private void onDone(PluginCall call, ActivityResult result) {
         PlayerSlot.resultDelivered(); // a new video waiting for this player to close can start now
-        if (call == null) return;
-        JSObject ret = new JSObject();
+        if (call == null) return; // the page was started again meanwhile: LastSpot still has it
         Intent d = result.getData();
+        if (d != null) LastSpot.clear(getContext());
+        JSObject ret = new JSObject();
         ret.put("position", d == null ? 0 : d.getLongExtra("position", 0) / 1000.0);
         ret.put("duration", d == null ? 0 : d.getLongExtra("duration", 0) / 1000.0);
         ret.put("reason", d == null ? "back" : d.getStringExtra("reason"));
@@ -319,6 +361,33 @@ public class NativePlayerPlugin extends Plugin {
         ret.put("name", ns[0] != null ? ns[0] : "Video");
         if (ns[1] != null) ret.put("size", Long.parseLong(ns[1]));
         call.resolve(ret);
+    }
+
+    /** 48 at once: a server check asks 40, and one whose name lookup hangs must not stop the rest */
+    private static final java.util.concurrent.ThreadPoolExecutor ASKS = new java.util.concurrent.ThreadPoolExecutor(
+        48, 48, 20, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>());
+    static { ASKS.allowCoreThreadTimeOut(true); }
+
+    /** the start of a live server's answer, see LiveAsk */
+    @PluginMethod
+    public void ask(PluginCall call) {
+        String url = call.getString("url", "");
+        java.util.Map<String, String> send = new java.util.HashMap<>();
+        JSObject h = call.getObject("headers", new JSObject());
+        for (java.util.Iterator<String> i = h.keys(); i.hasNext(); ) {
+            String k = i.next();
+            send.put(k, h.optString(k));
+        }
+        ASKS.execute(() -> {
+            try {
+                LiveAsk r = LiveAsk.go(url, call.getString("method", "GET"), send, call.getInt("timeoutMs", 4000), call.getInt("maxBytes", 4096));
+                JSObject hs = new JSObject();
+                for (java.util.Map.Entry<String, String> e : r.headers.entrySet()) hs.put(e.getKey(), e.getValue());
+                call.resolve(new JSObject().put("status", r.status).put("url", r.url).put("headers", hs).put("text", r.text));
+            } catch (Exception e) {
+                call.reject(String.valueOf(e.getMessage()), "no-answer");
+            }
+        });
     }
 
     /** a subtitle file: small, so it is copied into the app (VLC reads a plain file best) */
