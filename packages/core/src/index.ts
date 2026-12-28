@@ -1,3 +1,8 @@
+/**
+ * The front door of the shared rules (@janala/core): what the app, the PC Hub and the tests may use.
+ * Also the list of server types and the reader (connector) for each.
+ * নতুন ধরনের সার্ভার: connectors/ ফোল্ডারে ফাইল বানিয়ে নিচের `connectors` তালিকায় যোগ করুন।
+ */
 export * from './types';
 export * from './http';
 export * from './net';

@@ -1,3 +1,8 @@
+/**
+ * The Downloads page: what is downloading, paused or done, and opening a finished file. The work itself is in
+ * ../data (hubDownloads.ts for PC, phoneDownloads.ts for Android).
+ * এখানে শুধু চেহারা আর বাটন।
+ */
 import { ArrowLeft, CheckCircle2, Download, ExternalLink, FileVideo, Folder, FolderOpen, Pause, Play, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';

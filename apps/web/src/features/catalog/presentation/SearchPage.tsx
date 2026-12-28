@@ -1,3 +1,8 @@
+/**
+ * The search page: typing, voice, results for movies, series and people. The matching rules are in
+ * packages/core/src/search.ts.
+ * সার্চ বক্সের নিচের শব্দগুলো: QUICK_QUERIES।
+ */
 import { banglaToLatin, mergePeople } from '@janala/core';
 import { searchCatalogAsync } from '../../../lib/searchWorker';
 import { findPeople, NO_PEOPLE, type PeopleHit } from '../../../lib/people';
