@@ -1,3 +1,8 @@
+/**
+ * The player page: buttons, seek bar, audio / subtitle menus, next episode, and the message when a file won't play.
+ * The picture itself is Video.tsx. In the Android app this page opens the native player (JanalaVlcActivity.java) instead.
+ * কোনো পেজ থেকে ভিডিও চালাতে: setPlayback(), তারপর /play। ←/→ চাপলে কত সেকেন্ড এগোবে: jumpFor। বাটন কতক্ষণ পরে লুকাবে: hideTimer (3500 = ৩.৫ সেকেন্ড)।
+ */
 import { decodeSubtitle, isSubtitleName, normLang, subLabel, type MediaFile } from '@janala/core';
 import { AlertTriangle, ArrowLeft, AudioLines, Captions, Check, ExternalLink, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, Shuffle } from 'lucide-react';
 import { VolumeControl } from './VolumeControl';

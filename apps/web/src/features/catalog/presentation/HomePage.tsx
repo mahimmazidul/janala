@@ -1,3 +1,8 @@
+/**
+ * Home: the big banner (Hero on TV / PC, PhoneHero on phones), live matches, then the rows of posters.
+ * One row is drawn by Row.tsx; which rows exist is ROWS in packages/core/src/catalog.ts.
+ * ব্যানারে কয়টা মুভি: heroes-এর slice(0, 6)। কোন চ্যানেল থাকলে "এখন লাইভ খেলা" দেখাবে: HOME_SPORT_RE।
+ */
 import type { Title } from '@janala/core';
 import { Bookmark, BookmarkCheck, BookmarkPlus, FileVideo, Info, Play, Plus, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';

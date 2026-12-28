@@ -1,3 +1,8 @@
+/**
+ * The <video> element used by the web player and Live TV: plays a file or a live stream (hls.js), finds the audio and
+ * subtitle tracks and picks the viewer's language. It has no buttons; those are in PlayerPage.tsx and LivePage.tsx.
+ * অডিও/সাবটাইটেল মেনুতে ভাষার নাম: LANG_NAMES।
+ */
 import type Hls from 'hls.js';
 import type React from 'react';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';

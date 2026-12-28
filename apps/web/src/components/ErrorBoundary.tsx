@@ -1,3 +1,8 @@
+/**
+ * The screen people see when a page breaks, instead of a blank one. It also notes the problem (lib/problems.ts).
+ * "lost" = the page's own code file could not be fetched (lib/pageFile.ts): no internet, or Janala is closed on the PC.
+ * এই স্ক্রিনের লেখা: render()-এর title আর text।
+ */
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { originAnswers, type PageLost } from '../lib/pageFile';
 import { platform } from '../lib/platform';
