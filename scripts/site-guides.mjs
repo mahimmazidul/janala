@@ -1,6 +1,7 @@
 /**
  * Install guide pages of the website, one per device, in Bangla (/guide/…) and English (/en/guide/…).
  * Plain HTML with the text in it. make-site.mjs writes them to site/public and adds them to sitemap.xml.
+ * গাইডের লেখা বদলাতে নিচের `guides` তালিকায় bn / en অংশ বদলান, তারপর `UPDATED` তারিখটাও।
  * The Bangla Samsung guide is the hand-made page site/static/tv.html (/tv).
  */
 const SITE = 'https://janalabd.cv';

@@ -48,6 +48,7 @@ Normal-এর পথ `apps/web/src/` থেকে, Next-এর পথ `apps/flut
 | নতুন পর্ব কতক্ষণ পরপর খোঁজে, কতদিন হোমে থাকে | `lib/newEpisodes.ts`: `LOOK_EVERY`, `KEEP` | `engine/new_episodes.dart`: `_every`, `_keep` |
 | নতুন ইউজারের শুরুর সেটিংস | `lib/settings.ts`: `DEFAULTS` | `engine/engine.dart` ও `ui/app.dart` |
 | ওয়েবসাইটের লেখা | `site/static/index.html` | |
+| ওয়েবসাইটের install গাইড (বাংলা + English) | `scripts/site-guides.mjs` | লেখা বদলালে `UPDATED` তারিখও বদলান। Samsung-এর বাংলা গাইড `site/static/tv.html` |
 
 ## ৪. নিরাপদে নিজে বদলানো
 
