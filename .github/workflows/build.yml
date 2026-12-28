@@ -223,6 +223,7 @@ jobs:
           body: |
             জানালা ${{ steps.ver.outputs.v }} — Android (phone + TV), Windows, Samsung, LG. What's new: open the app → Settings → tap the version.
             Always newest: https://github.com/shamim0183/janala/releases/tag/beta
+            Website and install guides: https://janalabd.cv
           files: dl/Janala-*
 
   # Janala website + auto-update bundle → https://janala.janala-bd.workers.dev

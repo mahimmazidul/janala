@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, relative } from 'node:path';
+import { englishPage } from './site-english.mjs';
 import { guidePages, UPDATED } from './site-guides.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -32,7 +33,13 @@ const ANDROID_LEVEL = 48;
 
 rmSync(out, { recursive: true, force: true });
 cpSync(join(root, 'site/static'), out, { recursive: true });
-writeFileSync(join(out, 'en.html'), englishPage(readFileSync(join(out, 'index.html'), 'utf8')));
+// the font list goes into the page itself: one request less before the first text shows
+const home = join(out, 'index.html');
+const fontLink = '<link rel="stylesheet" href="/fonts/fonts.css" />';
+const homeHtml = readFileSync(home, 'utf8');
+if (!homeHtml.includes(fontLink)) throw new Error('fonts.css link not found in site/static/index.html');
+writeFileSync(home, homeHtml.replace(fontLink, `<style>${readFileSync(join(out, 'fonts/fonts.css'), 'utf8')}</style>`));
+writeFileSync(join(out, 'en.html'), englishPage(readFileSync(home, 'utf8')));
 let guideUrls = '';
 for (const g of guidePages()) {
   const file = join(out, `${g.path}.html`);
@@ -98,32 +105,3 @@ writeFileSync(
   ),
 );
 console.log(`site ready: ${files.length} files, version ${version}`);
-
-/**
- * janalabd.cv/en: the same page with its own address, title and description, so search engines can list
- * the English version. The body text is switched by the page's own script (it sees the /en path).
- */
-function englishPage(html) {
-  const [, title, desc] = html.match(/en:\['([^']+)','([^']+)'\]\}\[curLang\]/) ?? [];
-  if (!title) throw new Error('English title/description not found in site/static/index.html');
-  const swap = (from, to) => {
-    if (!from.test(html)) throw new Error(`en.html: ${from} not found`);
-    html = html.replace(from, (_, a, b) => a + to + b);
-  };
-  const t = title.replace(/&/g, '&amp;');
-  swap(/(<html lang=")bn(")/, 'en');
-  swap(/(<title>)[^<]*(<\/title>)/, t);
-  swap(/(<link rel="canonical" href=")[^"]*(")/, 'https://janalabd.cv/en');
-  swap(/(<meta property="og:url" content=")[^"]*(")/, 'https://janalabd.cv/en');
-  swap(/(<meta property="og:locale" content=")[^"]*(")/, 'en_US');
-  swap(/(<meta property="og:locale:alternate" content=")[^"]*(")/, 'bn_BD');
-  for (const k of ['property="og:title"', 'name="twitter:title"']) swap(new RegExp(`(<meta ${k} content=")[^"]*(")`), t);
-  for (const k of ['name="description"', 'property="og:description"', 'name="twitter:description"']) swap(new RegExp(`(<meta ${k} content=")[^"]*(")`), desc);
-  for (const k of ['property="og:image"', 'property="og:image:secure_url"', 'name="twitter:image"']) swap(new RegExp(`(<meta ${k} content=")[^"]*(")`), 'https://janalabd.cv/img/share-en.jpg');
-  // the FAQ data is in Bangla; this page shows the questions in English
-  return html.replace(/(<script type="application\/ld\+json">)([\s\S]*?)(<\/script>)/, (_, a, json, b) => {
-    const data = JSON.parse(json);
-    data['@graph'] = data['@graph'].filter((x) => x['@type'] !== 'FAQPage');
-    return `${a}\n${JSON.stringify(data)}\n${b}`;
-  });
-}

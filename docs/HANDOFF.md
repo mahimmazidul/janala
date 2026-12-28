@@ -39,7 +39,7 @@ A feature or fix goes into **both** apps, with the same text and the same rules.
 ## Website (janalabd.cv)
 
 - `site/wrangler.toml` serves `janalabd.cv` and `www.janalabd.cv`. The page is `site/static/index.html`; `englishPage()` in
-  `scripts/make-site.mjs` makes `/en` from it. Canonical addresses have no `.html`.
+  `scripts/site-english.mjs` makes `/en` from it, with the English text already in the HTML. Canonical addresses have no `.html`.
 - `janala.janala-bd.workers.dev` must stay live: installed apps read their updates from it.
 - Install guides: `/guide/<android|android-tv|lg|windows>` and `/en/guide/<…|samsung>` come from `scripts/site-guides.mjs` (both languages, also
   added to the sitemap; change `UPDATED` when the text changes). The Bangla Samsung guide stays `tv.html`. If a download name or an install step
