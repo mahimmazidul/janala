@@ -13,6 +13,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -66,6 +67,8 @@ final class NextChrome {
         /** live TV: the channel before (-1) / after (1), and the channel list at the side (#173) */
         default void channel(int by) {}
         default void channels() {}
+        /** the sleep timer's time is up: keep the place and close */
+        void sleep();
         /** "Skip intro" pressed */
         default void skipIntro() {}
     }
@@ -149,6 +152,11 @@ final class NextChrome {
             lockBtn.setPadding(dp(8), dp(8), dp(8), dp(8));
             top.addView(lockBtn);
         }
+        sleepBtn = pill(R.drawable.ic_n_moon, "", L("স্লিপ টাইমার", "Sleep timer"), v -> sleepMenu());
+        sleepBtn.setMinHeight(dp(42));
+        LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) sleepBtn.getLayoutParams();
+        slp.rightMargin = dp(6);
+        top.addView(sleepBtn);
         if (live) {
             TextView l = text("LIVE", 12, true);
             l.setPadding(dp(8), dp(2), dp(8), dp(2));
@@ -175,6 +183,8 @@ final class NextChrome {
         FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         pl.bottomMargin = dp(56);
         lockLayer.addView(unlockPill, pl);
+        sleepCard = makeSleepCard(tv);
+        lockLayer.addView(sleepCard, cardPlace());
 
         // ── bottom: seek bar, then the control row ──
         LinearLayout bottom = new LinearLayout(a);
@@ -275,6 +285,109 @@ final class NextChrome {
         ring.setIndeterminate(true);
         ring.setIndeterminateTintList(ColorStateList.valueOf(Color.WHITE));
         ring.setVisibility(View.GONE);
+        view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { sleepTick.run(); }
+            @Override public void onViewDetachedFromWindow(View v) { lockLayer.removeCallbacks(sleepTick); }
+        });
+    }
+
+    // ── sleep timer ──
+    private final TextView sleepBtn;
+    private final LinearLayout sleepCard;
+    private TextView sleepText;
+    private boolean cardAway; // Back put the card away: it stays away until the time changes
+    private final Runnable sleepTick = this::sleepLook;
+
+    private void sleepLook() {
+        lockLayer.removeCallbacks(sleepTick);
+        if (a.isFinishing()) return;
+        long left = SleepTimer.leftMs();
+        String s = "";
+        if (SleepTimer.on()) {
+            String min = num((left + 59_999) / 60_000);
+            s = L(min + " মিনিট", min + " min");
+        }
+        if (!s.contentEquals(sleepBtn.getText())) {
+            sleepBtn.setText(s);
+            sleepBtn.setCompoundDrawablePadding(s.isEmpty() ? 0 : dp(6));
+        }
+        if (!SleepTimer.on()) { sleepCard.setVisibility(View.GONE); return; }
+        if (left <= 0) {
+            SleepTimer.set(0);
+            host.sleep();
+            return;
+        }
+        boolean soon = left <= SleepTimer.WARN_MS;
+        if (!soon) cardAway = false;
+        sleepCard.setVisibility(soon && !cardAway ? View.VISIBLE : View.GONE);
+        if (soon) sleepText.setText(L(num((left + 999) / 1000) + " সেকেন্ড পর বন্ধ হবে", "Stops in " + (left + 999) / 1000 + " s"));
+        lockLayer.postDelayed(sleepTick, 1000);
+    }
+
+    /** ০১২ in the বাংলা app */
+    private String num(long v) {
+        String s = String.valueOf(v);
+        if (!bn) return s;
+        StringBuilder b = new StringBuilder();
+        for (char c : s.toCharArray()) b.append((char) (c - '0' + '০'));
+        return b.toString();
+    }
+
+    private void sleepMenu() {
+        String[] labels = new String[SleepTimer.CHOICES.length];
+        int at = 0;
+        for (int i = 0; i < labels.length; i++) {
+            int m = SleepTimer.CHOICES[i];
+            labels[i] = m == 0 ? L("বন্ধ", "Off") : L(num(m) + " মিনিট", m + " minutes");
+            if (m == SleepTimer.minutes()) at = i;
+        }
+        pick(L("এই সময় পর নিজে বন্ধ হবে", "Stops by itself after"), labels, at, w -> { SleepTimer.set(SleepTimer.CHOICES[w]); sleepLook(); });
+    }
+
+    private void keepPlaying() {
+        SleepTimer.set(SleepTimer.MORE);
+        sleepLook();
+    }
+
+    /** TV remote while the last-minute card shows: OK keeps playing, Back puts the card away; other keys go to the player */
+    boolean sleepKey(KeyEvent e) {
+        if (sleepCard.getVisibility() != View.VISIBLE || !lockLayer.isShown()) return false;
+        int k = e.getKeyCode();
+        boolean ok = k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        if (!ok && k != KeyEvent.KEYCODE_BACK) return false;
+        if (e.getAction() != KeyEvent.ACTION_UP) return true;
+        if (ok) keepPlaying(); else { cardAway = true; sleepCard.setVisibility(View.GONE); }
+        return true;
+    }
+
+    private LinearLayout makeSleepCard(boolean tv) {
+        LinearLayout c = new LinearLayout(a);
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        c.setPadding(dp(18), dp(10), dp(12), dp(10));
+        c.setBackground(round(0xF016161F, dp(18)));
+        ImageView moon = new ImageView(a);
+        moon.setImageResource(R.drawable.ic_n_moon);
+        moon.setColorFilter(0xFFFCD34D);
+        c.addView(moon, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        sleepText = text("", 16, true);
+        sleepText.setPadding(dp(10), 0, dp(14), 0);
+        c.addView(sleepText);
+        TextView keep = text(L("চালু রাখুন", "Keep playing") + (tv ? " (OK)" : ""), 15, true);
+        keep.setGravity(Gravity.CENTER);
+        keep.setMinHeight(dp(44));
+        keep.setPadding(dp(16), 0, dp(16), 0);
+        keep.setBackground(round(BRAND, dp(12)));
+        keep.setOnClickListener(v -> keepPlaying());
+        keep.setFocusable(false); // the remote uses sleepKey, so the cursor stays where it was
+        c.addView(keep);
+        c.setVisibility(View.GONE);
+        return c;
+    }
+
+    private FrameLayout.LayoutParams cardPlace() {
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        p.topMargin = dp(64);
+        return p;
     }
 
     private String L(String bnText, String en) { return bn ? bnText : en; }

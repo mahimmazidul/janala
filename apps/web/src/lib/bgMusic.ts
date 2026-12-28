@@ -1,4 +1,5 @@
 import { settings } from './settings';
+import { isAsleep, onSleepChange } from './sleepTimer';
 
 /**
  * Mild looping background theme music for Janala (Web, PC Hub, Android, Samsung Tizen, LG webOS).
@@ -91,7 +92,7 @@ function fadeTo(el: HTMLAudioElement, target: number, onDone?: () => void) {
 }
 
 function shouldPlay(): boolean {
-  return readyToStart && settings.get().bgMusic && !routeBlocked && !playerOpen && modalPauseCount <= 0 && !docHidden && !isIdle;
+  return readyToStart && settings.get().bgMusic && !routeBlocked && !playerOpen && modalPauseCount <= 0 && !docHidden && !isIdle && !isAsleep();
 }
 
 function scheduleIdle() {
@@ -192,6 +193,8 @@ export function initBgMusic() {
     scheduleIdle();
     sync(false);
   });
+
+  onSleepChange(() => sync(false)); // the sleep timer stopped a film: silence until somebody touches the app
 
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
