@@ -1,3 +1,8 @@
+/**
+ * Home: the big banner (Hero on TV / PC, PhoneHero on phones), live matches, then the rows of posters.
+ * One row is drawn by Row.tsx; which rows exist is ROWS in packages/core/src/catalog.ts.
+ * ব্যানারে কয়টা মুভি: heroes-এর slice(0, 6)। কোন চ্যানেল থাকলে "এখন লাইভ খেলা" দেখাবে: HOME_SPORT_RE।
+ */
 import type { Title } from '@janala/core';
 import { Bookmark, BookmarkCheck, BookmarkPlus, FileVideo, Info, Play, Plus, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -18,6 +23,7 @@ import { MyVideosHome } from '../../local/presentation/MyVideosHome';
 import { WebsiteWelcome } from './WebsiteWelcome';
 import { isOldEngine, isTV } from '../../../lib/platform';
 import { useStore } from '../../../lib/store';
+import { useNewEpisodes, withNews } from '../../../lib/newEpisodes';
 import { toggleList, useList } from '../../../lib/mylist';
 import { applyOrder, useHomeHidden, useHomeOrder } from '../../../lib/viewPrefs';
 
@@ -287,7 +293,8 @@ export function Home() {
   const catalog = useStore((s) => s.catalog);
   const later = useList('later');
   const favs = useList('fav');
-  // Watch later + Favourites sit right after "Continue watching" (or first)
+  const episodes = useNewEpisodes();
+  // New episodes + Watch later + Favourites sit right after "Continue watching" (or first)
   const homeHidden = useHomeHidden();
   const allRows = useMemo(() => {
     const want = new Set([...later, ...favs]);
@@ -302,13 +309,14 @@ export function Home() {
     }
     const pick = (keys: string[]) => keys.map((k) => byKey.get(k)).filter((x): x is Title => !!x);
     const mine = [
+      { id: 'new-episodes', title: 'New episodes', titleBn: 'নতুন পর্ব', items: pick(withNews(episodes, favs, Date.now())) },
       { id: 'later', title: 'Watch later', titleBn: 'পরে দেখব', items: pick(later) },
       { id: 'fav', title: 'Favourites', titleBn: 'পছন্দের', items: pick(favs) },
     ].filter((r) => r.items.length);
     if (!mine.length) return baseRows;
     const i = baseRows.findIndex((r) => r.id === 'continue');
     return [...baseRows.slice(0, i + 1), ...mine, ...baseRows.slice(i + 1)];
-  }, [baseRows, catalog, later, favs]);
+  }, [baseRows, catalog, later, favs, episodes]);
   // the viewer's own Home: rows switched off in "Customize Home" are left out
   const order = useHomeOrder();
   // the viewer's Home: rows switched off in "Customize Home" are left out, the rest in the viewer's order

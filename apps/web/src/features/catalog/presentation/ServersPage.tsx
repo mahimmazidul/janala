@@ -1,3 +1,7 @@
+/**
+ * The Servers page: the list of servers with their state, adding one by address, and adding from a phone by QR (Pair).
+ * শুরুতে কয়টা সার্ভার দেখাবে: FIRST। সার্ভারের ধরনের নাম (FTP, IPTV…): KIND_LABEL।
+ */
 import { Camera, CheckCircle2, CircleDashed, FolderOpen, Plus, QrCode, Radar, RefreshCw, ScanLine, Smartphone, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, F, FocusWrap, Spinner, Zone } from '../../../components/ui';

@@ -13,6 +13,7 @@ import { Button, Chip, Empty, F, FocusWrap, LoaderRing, Zone } from '../../../co
 import { PopupLangToggle } from '../../sync/presentation/SyncPanels';
 import { Video } from '../../playback/presentation/Video';
 import { AvVideo, avplay } from '../../playback/presentation/AvVideo';
+import { SleepButton } from '../../playback/presentation/SleepTimer';
 import { freshChannelUrl, lineWorks, reportChannelFailed, reportCopyFailed } from '../../../lib/engine';
 import { calmHealth, channelPlayed, healthyChannels, holdHealth, liveFullFirst, playsHere, speedHere, useHealthProgress, useHealthRuns, useHealthVersion, useHealthWaiting } from '../../../lib/channelHealth';
 import { useHomeHidden, useLiveHidden } from '../../../lib/viewPrefs';
@@ -33,6 +34,7 @@ import { LiveSideList } from './LiveSideList';
 import { TvSideList, type TvSideListHandle } from './TvSideList';
 import { forgetProbes, probeChannelActive, resolveExclusiveActiveChannels } from '../data/ispChannelProber';
 import { toast, useStore } from '../../../lib/store';
+import { whenSleep } from '../../../lib/sleepTimer';
 import { onLiveFavs, pushSyncSoon } from '../../../lib/sync';
 
 function ChannelLogo({ c }: { c: Channel }) {
@@ -273,6 +275,7 @@ export function Live() {
   // Keep player controls hidden until mouse/touch interaction, then auto-hide: after 3 seconds, the phone's small player after 5
   const androidPhone = isAndroid() && !isTV();
   const [chrome, setChrome] = useState(false);
+  const [sleepMenu, setSleepMenu] = useState(false);
   const miniButtons = chrome || down; // the phone's small player: ✕ and full screen (always there when nothing plays)
   const chromeT = useRef<ReturnType<typeof setTimeout>>();
   const pokeChrome = useCallback(() => {
@@ -873,6 +876,7 @@ export function Live() {
       bigFailed.current = true;
       return setDown(true);
     }
+    if (r.reason === 'sleep') return closePreview();
     channelResult(true);
     if (r.position >= PLAYED_MS) channelPlayed(copies[alt] ?? c);
     if (liveFullFirst()) return closePreview();
@@ -895,6 +899,13 @@ export function Live() {
     setDown(false);
     setCur(null);
   };
+  // sleep timer: a TV or PC leaves Live TV (this page would start a channel by itself again), a phone closes its small player
+  const sleepRef = useRef(() => {});
+  sleepRef.current = () => {
+    closePreview();
+    if (!androidPhone) nav('/', { replace: true });
+  };
+  useEffect(() => (play ? whenSleep(() => sleepRef.current()) : undefined), [!!play]);
   useEffect(() => () => void attempt.current.n++, []); // the page is left: nothing starts any more
 
   // a stream that fails: once more with a fresh session, then the same channel on the next server, then "off air"
@@ -1214,6 +1225,7 @@ export function Live() {
                 <Heart className={`h-4 w-4 ${favSet.has(keyOf(cur)) ? 'fill-current' : ''}`} />
                 {favSet.has(keyOf(cur)) ? (bn ? 'পছন্দের' : 'Favourited') : bn ? 'পছন্দ করুন' : 'Favourite'}
               </F>
+              <SleepButton bn={bn} menuAt="bottom-full left-0 mb-2" className="ml-3" onOpen={(open) => (open ? clearTimeout(hideTimer.current) : showUi())} />
             </div>
           )}
           {/* categories: moving onto one opens it straight away (one clear red style: where the
@@ -1440,6 +1452,15 @@ export function Live() {
                 <ArrowLeft className="h-6 w-6" />
               </button>
               <span className="min-w-0 flex-1 truncate text-base font-semibold text-white">{cur?.name}</span>
+            </div>
+          )}
+          {/* sleep timer (an Android phone has it in the big player) */}
+          {(!androidPhone || full) && cur && (
+            <div
+              className={`absolute right-3 top-3 z-10 transition-opacity ${chrome || sleepMenu ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+              style={full ? { top: 'max(10px, env(safe-area-inset-top))', right: 'max(12px, env(safe-area-inset-right))' } : undefined}
+            >
+              <SleepButton bn={bn} onOpen={setSleepMenu} />
             </div>
           )}
           {/* full screen, bottom row: channel buttons in the middle, volume and "whole picture / fill" at the right. One grid,

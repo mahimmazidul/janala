@@ -1,3 +1,7 @@
+/**
+ * The Settings page: every switch and card, from top to bottom. Values are kept by lib/settings.ts.
+ * নতুন ইউজারের শুরুর মান এখানে নয়, lib/settings.ts-এর DEFAULTS-এ। প্লেয়ারের তালিকা: PLAYERS। টিভির লোড মোডের লেখা: TV_MODES।
+ */
 import { FileVideo, Github, Heart, SlidersHorizontal } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';

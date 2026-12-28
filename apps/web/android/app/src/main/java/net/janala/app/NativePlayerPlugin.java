@@ -60,6 +60,8 @@ public class NativePlayerPlugin extends Plugin {
         i.putExtra("startMs", (long) (call.getDouble("startSec", 0.0) * 1000));
         // Settings → default speed (#148); 1 = normal
         i.putExtra("speed", call.getDouble("speed", 1.0).floatValue());
+        // the page's sleep timer goes on in the player
+        SleepTimer.set(call.getInt("sleepMin", 0), call.getInt("sleepLeftS", 0) * 1000L);
         JSArray subs = call.getArray("subs", new JSArray());
         i.putExtra("subs", subs.toString());
         // other versions of the same video (4K / 1080p / 720p …): the player lists them, a pick comes back as "quality:N"
@@ -128,9 +130,20 @@ public class NativePlayerPlugin extends Plugin {
      */
     static void pageAwake(boolean on) {
         NativePlayerPlugin p = self.get();
-        if (p == null || p.getBridge() == null) return;
+        if (p == null || p.getBridge() == null || (p.getActivity() instanceof MainActivity && ((MainActivity) p.getActivity()).pageGone)) return;
         android.webkit.WebView w = p.getBridge().getWebView();
         if (w != null) w.post(() -> w.dispatchWindowVisibilityChanged(on ? android.view.View.VISIBLE : android.view.View.GONE));
+    }
+
+    /**
+     * The page's background music (bgMusic.ts) stops while a player is open. Android gives the sound to whoever asked last, so
+     * music that starts behind the player would pause the video, just as another app's would (SoundFocus).
+     */
+    static void pageQuiet(boolean on) {
+        NativePlayerPlugin p = self.get();
+        if (p == null || p.getBridge() == null || (p.getActivity() instanceof MainActivity && ((MainActivity) p.getActivity()).pageGone)) return;
+        android.webkit.WebView w = p.getBridge().getWebView();
+        if (w != null) w.post(() -> w.evaluateJavascript("dispatchEvent(new CustomEvent('janala-player',{detail:" + on + "}))", null));
     }
 
     @PluginMethod
@@ -278,11 +291,15 @@ public class NativePlayerPlugin extends Plugin {
         PlayerSlot.resultDelivered(); // a new video waiting for this player to close can start now
         if (call == null) return; // the page was started again meanwhile: LastSpot still has it
         Intent d = result.getData();
+        // the page behind the player is dead: the new one asks LastSpot
+        if (getActivity() instanceof MainActivity && ((MainActivity) getActivity()).pageGone) return;
         if (d != null) LastSpot.clear(getContext());
         JSObject ret = new JSObject();
         ret.put("position", d == null ? 0 : d.getLongExtra("position", 0) / 1000.0);
         ret.put("duration", d == null ? 0 : d.getLongExtra("duration", 0) / 1000.0);
         ret.put("reason", d == null ? "back" : d.getStringExtra("reason"));
+        ret.put("sleepMin", SleepTimer.minutes());
+        ret.put("sleepLeftS", (int) (SleepTimer.leftMs() / 1000));
         call.resolve(ret);
     }
 

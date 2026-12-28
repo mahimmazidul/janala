@@ -181,6 +181,7 @@ export async function resolveDirectoryItem(ctx: Ctx, item: RawItem, list: Lister
   }
 
   const episodes: Episode[] = [];
+  let partial = false;
   const addEp = (f: MediaFile, fallbackSeason: number) => {
     const p = parseName(f.name);
     episodes.push({ season: p.season ?? fallbackSeason, episode: p.episode ?? episodes.length + 1, title: p.title, files: [f] });
@@ -197,14 +198,14 @@ export async function resolveDirectoryItem(ctx: Ctx, item: RawItem, list: Lister
           sub,
         );
       } catch {
-        /* skip broken season */
+        partial = true; // skip broken season
       }
     }
     episodes.sort((a, b) => a.season - b.season || a.episode - b.episode);
   }
   attachSubs(files, entries);
   files.sort((a, b) => (b.size ?? 0) - (a.size ?? 0));
-  return { files: item.type === 'series' ? [] : files, episodes: episodes.length ? episodes : undefined, poster };
+  return { files: item.type === 'series' ? [] : files, episodes: episodes.length ? episodes : undefined, poster, ...(partial ? { partial } : {}) };
 }
 
 export function entryName(url: string): string {
