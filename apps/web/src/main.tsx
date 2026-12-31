@@ -11,7 +11,7 @@ import { netPolicy } from '@janala/core';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { isOldEngine, isTV } from './lib/platform';
-import { sayHello } from './lib/directory';
+import { sayHello, startOnlinePresence } from './lib/directory';
 import { startProblems } from './lib/problems';
 import { startUsageClock } from './lib/usage';
 
@@ -93,9 +93,10 @@ startProblems(); // before the first screen, so a problem there is caught too
 createRoot(document.getElementById('root')!).render(<App />);
 (window as unknown as { __janalaReady?: boolean }).__janalaReady = true;
 
-// anonymous daily-active count (one random id, once a day)
+// anonymous daily-active count (one random id, once a day) + live online presence while open (off with statistics)
 startUsageClock();
 setTimeout(sayHello, 8000);
+startOnlinePresence();
 // an app left open for days, or offline at the start, says it later
 setInterval(() => document.visibilityState === 'visible' && sayHello(), 5 * 60_000);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && setTimeout(sayHello, 8000));
