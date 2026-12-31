@@ -10,8 +10,10 @@ interface SlimDoc {
   t: string;
   tn: string;
   y: string;
+  yn: number;
+  a: number;
+  sc: number;
   g: string;
-  r: number;
 }
 
 const WORKER_CODE = `
@@ -31,33 +33,43 @@ self.onmessage = function(e) {
       self.postMessage({ id, keys: [] });
       return;
     }
-    const tokens = (norm || raw).split(/\\s+/).filter(Boolean);
+    const ym = raw.match(/\\b(19|20)\\d{2}\\b/);
+    const qYear = ym ? ym[0] : '';
+    const qRaw = qYear ? raw.replace(qYear, '').trim() : raw;
+    const qNorm = qYear ? norm.replace(qYear, '').trim() : norm;
+    const tokens = (qNorm || qRaw).split(/\\s+/).filter(Boolean);
     const scored = [];
     for (let i = 0; i < docs.length; i++) {
       const d = docs[i];
       let score = 0;
-      if (d.t === raw || (norm && d.tn === norm)) score = 1000;
-      else if (d.t.startsWith(raw) || (norm && d.tn.startsWith(norm))) score = 600;
-      else if (d.t.includes(raw) || (norm && d.tn.includes(norm))) score = 350;
-      else if (d.y === raw) score = 260;
-      else if (d.g && (d.g.includes(raw) || (norm && d.g.includes(norm)))) score = 200;
-      else if (tokens.length > 1) {
-        let all = true;
-        for (let j = 0; j < tokens.length; j++) {
-          const tk = tokens[j];
-          if (!d.t.includes(tk) && !d.tn.includes(tk) && !d.g.includes(tk) && d.y !== tk) {
-            all = false;
-            break;
+      if (!qRaw && qYear) {
+        if (d.y === qYear) score = 260;
+      } else {
+        if (d.t === qRaw || (qNorm && d.tn === qNorm)) score = 1000;
+        else if (d.t.startsWith(qRaw) || (qNorm && d.tn.startsWith(qNorm))) score = 600;
+        else if (d.t.includes(qRaw) || (qNorm && d.tn.includes(qNorm))) score = 350;
+        else if (d.g && (d.g.includes(qRaw) || (qNorm && d.g.includes(qNorm)))) score = 200;
+        else if (tokens.length > 1) {
+          let all = true;
+          for (let j = 0; j < tokens.length; j++) {
+            const tk = tokens[j];
+            if (!d.t.includes(tk) && !d.tn.includes(tk) && !d.g.includes(tk) && d.y !== tk) {
+              all = false;
+              break;
+            }
           }
+          if (all) score = 240;
         }
-        if (all) score = 240;
+        if (score > 0 && qYear && d.y === qYear) score += 150;
       }
-      if (score > 0) scored.push([score + d.r, d.k]);
+      if (score > 0) scored.push([score, d.yn, d.a, d.sc, d.k]);
     }
-    scored.sort(function(a, b) { return b[0] - a[0]; });
+    scored.sort(function(a, b) {
+      return b[0] - a[0] || b[1] - a[1] || b[2] - a[2] || b[3] - a[3];
+    });
     const keys = [];
     const max = Math.min(limit, scored.length);
-    for (let i = 0; i < max; i++) keys.push(scored[i][1]);
+    for (let i = 0; i < max; i++) keys.push(scored[i][4]);
     self.postMessage({ id, keys });
   }
 };
@@ -117,8 +129,10 @@ function syncIndex(catalog: Title[], w: Worker) {
       t: tLow,
       tn,
       y: it.year ? String(it.year) : '',
+      yn: it.year ?? 0,
+      a: it.addedAt ?? 0,
+      sc: it.sources.length,
       g: it.tags.join(' ').toLowerCase(),
-      r: (it.meta?.rating ?? 0) * 5 + (it.year ? Math.max(0, it.year - 2000) * 0.5 : 0),
     };
   }
   w.postMessage({ type: 'index', docs });

@@ -141,11 +141,10 @@ function scoreText(Q: Query, nt: string, st: string): number {
 function scorePrepared(Q: Query, t: Title): number {
   const { n: nt, sk: st, mn, msk } = prep(t);
   // year-only search (e.g. "2026") matches titles from that year
-  if (!Q.q && Q.year) return t.year === Q.year ? 60 + Math.min(5, t.sources.length) : 0;
+  if (!Q.q && Q.year) return t.year === Q.year ? 60 : 0;
   let s = scoreText(Q, nt, st);
   if (mn && msk) s = Math.max(s, scoreText(Q, mn, msk));
   if (s && Q.year && t.year === Q.year) s += 15;
-  if (s) s += Math.min(5, t.sources.length);
   return s;
 }
 
@@ -163,7 +162,13 @@ export function search(catalog: Title[], q: string, limit = 60): Title[] {
     if (s >= 30) out.push([t, s]);
   }
   return out
-    .sort((a, b) => b[1] - a[1] || (b[0].year ?? 0) - (a[0].year ?? 0))
+    .sort(
+      (a, b) =>
+        b[1] - a[1] ||
+        (b[0].year ?? 0) - (a[0].year ?? 0) ||
+        (b[0].addedAt ?? 0) - (a[0].addedAt ?? 0) ||
+        b[0].sources.length - a[0].sources.length,
+    )
     .slice(0, limit)
     .map(([t]) => t);
 }
