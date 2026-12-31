@@ -3,6 +3,7 @@ import type { Meta, ServerEntry, ServerKind } from '@janala/core';
 import { stripSecrets } from '@janala/core';
 import { settings } from './settings';
 import { bdDay, clearUsage, deviceModel, isTestMachine, pendingUsage, statsOn, usagePlatform } from './usage';
+import { APP_VERSION } from './version';
 
 export interface DirServer {
   id: string;
@@ -216,4 +217,80 @@ export function sayHello() {
   } catch {
     /* private mode or no storage */
   }
+}
+
+/** Maps the current hash route to a safe general section name (never film/channel names or searches). */
+function currentActivity(): string {
+  const h = (location.hash || '').replace(/^#/, '').split('?')[0].toLowerCase();
+  if (!h || h === '/') return 'home';
+  if (h.startsWith('/play')) return 'play';
+  if (h.startsWith('/live')) return 'live';
+  if (h.startsWith('/search')) return 'search';
+  if (h.startsWith('/browse/series')) return 'series';
+  if (h.startsWith('/browse')) return 'movies';
+  if (h.startsWith('/title')) return 'title';
+  if (h.startsWith('/downloads')) return 'downloads';
+  if (h.startsWith('/local')) return 'local';
+  if (h.startsWith('/servers')) return 'servers';
+  if (h.startsWith('/settings')) return 'settings';
+  return 'other';
+}
+
+const PING_EVERY = 3 * 60_000;
+const PING_MIN_GAP = 20_000;
+let presenceStarted = false;
+let lastPingAt = 0;
+let lastPingAct = '';
+let pingSentEver = false;
+
+function sendPing(force = false) {
+  try {
+    if (isTestMachine() || document.visibilityState !== 'visible') return;
+    const today = bdDay();
+    const from = localStorage.getItem('janala:stats-from') ?? today;
+    if (!statsOn(settings.get().shareStats, from, today)) return;
+    const dev = devId();
+    if (!dev) return;
+    const act = currentActivity();
+    const now = Date.now();
+    if (!force && now - lastPingAt < (act === lastPingAct ? PING_EVERY : PING_MIN_GAP)) return;
+    lastPingAt = now;
+    lastPingAct = act;
+    pingSentEver = true;
+    void call('/v1/ping', post({ dev, plat: usagePlatform(), model: deviceModel(), ver: APP_VERSION, act }), 6000);
+  } catch {
+    /* offline or private mode */
+  }
+}
+
+function sendBye() {
+  try {
+    if (!pingSentEver || isTestMachine()) return;
+    const dev = devId();
+    if (!dev) return;
+    pingSentEver = false;
+    const url = base() + withKey('/v1/bye');
+    const body = JSON.stringify({ dev });
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }));
+    } else {
+      void fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Lightweight foreground heartbeat (~every 3 min) for the admin live-online counter; off when statistics are off. */
+export function startOnlinePresence() {
+  if (presenceStarted || isTestMachine()) return;
+  presenceStarted = true;
+  setTimeout(() => sendPing(true), 10_000);
+  setInterval(() => sendPing(false), 60_000);
+  window.addEventListener('hashchange', () => setTimeout(() => sendPing(false), 400));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') setTimeout(() => sendPing(false), 2000);
+    else sendBye();
+  });
+  window.addEventListener('pagehide', sendBye);
 }
