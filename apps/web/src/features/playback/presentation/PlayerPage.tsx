@@ -415,6 +415,7 @@ export function Player() {
           subBlock: settings.get().subBlock.join(','),
           startSec: from,
           speed: settings.get().defaultSpeed,
+          brightness: settings.get().defaultBrightness,
           engine,
           subs: [...(p.file.subs ?? []), ...extra],
           hasNext: !!p.next?.(),

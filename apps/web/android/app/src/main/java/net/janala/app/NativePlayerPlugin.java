@@ -58,8 +58,9 @@ public class NativePlayerPlugin extends Plugin {
         i.putExtra("liveAlt", Boolean.TRUE.equals(call.getBoolean("liveAlt", false)));
         i.putExtra("lang", call.getString("lang", "en"));
         i.putExtra("startMs", (long) (call.getDouble("startSec", 0.0) * 1000));
-        // Settings → default speed (#148); 1 = normal
+        // Settings → default speed (#148); 1 = normal · default brightness (#220): "system" | "max"
         i.putExtra("speed", call.getDouble("speed", 1.0).floatValue());
+        i.putExtra("brightness", call.getString("brightness", "system"));
         // the page's sleep timer goes on in the player
         SleepTimer.set(call.getInt("sleepMin", 0), call.getInt("sleepLeftS", 0) * 1000L);
         JSArray subs = call.getArray("subs", new JSArray());

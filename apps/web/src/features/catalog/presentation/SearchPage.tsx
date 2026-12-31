@@ -9,7 +9,7 @@ import { findPeople, NO_PEOPLE, type PeopleHit } from '../../../lib/people';
 import { navigateByDirection, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { Mic, Radio, Search as SearchIcon, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { TitleCard } from './TitleCard';
 import { F, FocusWrap, Zone } from '../../../components/ui';
 import { t, useLang } from '../../../lib/i18n';
@@ -26,15 +26,27 @@ const chanKey = (name: string, serverId: string, id: string) => name.toLowerCase
 export function Search() {
   useLang();
   const nav = useNavigate();
+  const loc = useLocation();
   const catalog = useStore((s) => s.catalog);
   const channels = useStore((s) => s.channels);
   const busy = useStore((s) => s.scan.active || !!s.discovery?.active || !!s.probing?.active);
-  const [q, setQ] = useState(() => sessionStorage.getItem('q') ?? '');
+  const urlQ = new URLSearchParams(loc.search).get('q');
+  const [q, setQ] = useState(() => urlQ ?? sessionStorage.getItem('q') ?? '');
   const [debouncedQ, setDebouncedQ] = useState(q);
   const [listening, setListening] = useState(false);
   const [kind, setKind] = useKept<'all' | 'movie' | 'series' | 'person'>('kind', 'all');
   const [vlang, setVlang] = useState<VoiceLang>(voiceLang());
   const input = useRef<HTMLInputElement>(null);
+
+  // clickable actor / director links arrive as /search?q=Name (#220)
+  useEffect(() => {
+    if (urlQ && urlQ !== q) {
+      setQ(urlQ);
+      setDebouncedQ(urlQ);
+      setKind('all');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlQ]);
 
   useEffect(() => {
     try {

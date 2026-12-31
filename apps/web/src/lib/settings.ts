@@ -45,6 +45,8 @@ export interface Settings {
   favServers: string[];
   /** #148 every movie / episode starts at this speed (0.5 … 2) */
   defaultSpeed: number;
+  /** #220 Android player starting brightness: 'system' (device default) or 'max' (100%) */
+  defaultBrightness: 'system' | 'max';
   /** #148 leave out copies filmed in a cinema (CAM) */
   hideCam: boolean;
 }
@@ -73,6 +75,7 @@ const DEFAULTS: Settings = {
   subBlock: [],
   favServers: [],
   defaultSpeed: 1,
+  defaultBrightness: 'system',
   hideCam: false,
   directoryUrl: (import.meta.env.VITE_DIRECTORY_URL as string) || 'https://janala-directory.janala-bd.workers.dev',
 };
