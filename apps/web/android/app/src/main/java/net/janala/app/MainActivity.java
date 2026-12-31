@@ -1,9 +1,11 @@
 package net.janala.app;
 
+import android.app.ActivityManager;
 import android.app.UiModeManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.webkit.RenderProcessGoneDetail;
@@ -37,13 +39,32 @@ public class MainActivity extends BridgeActivity {
         // intro sound + auto-play next video without an extra tap
         WebSettings ws = this.bridge.getWebView().getSettings();
         ws.setMediaPlaybackRequiresUserGesture(false);
-        // Android TV boxes often look like phones to the web app: say so in the user agent so it
-        // switches to the TV layout and remote-control navigation
+        // Android TV boxes and budget AOSP TVs (e.g. Pentanik) often look like phones to the web app
+        // and omit LEANBACK: check touchscreen/D-pad + 32-bit/low-RAM so they always get TV + Lite mode
         UiModeManager ui = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        PackageManager pm = getPackageManager();
+        boolean hasTouch = pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
+        boolean hasPhone = pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY);
+        boolean dpad = getResources().getConfiguration().navigation == Configuration.NAVIGATION_DPAD;
         boolean tv = (ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION)
-            || getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
-        if (tv && !ws.getUserAgentString().contains("Android TV")) {
-            ws.setUserAgentString(ws.getUserAgentString() + " Android TV");
+            || pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+            || pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+            || !hasTouch
+            || (dpad && !hasPhone);
+        boolean lowRam = false;
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+            if (am != null) am.getMemoryInfo(mi);
+            boolean is32BitOnly = Build.SUPPORTED_64_BIT_ABIS.length == 0;
+            lowRam = (am != null && am.isLowRamDevice()) || is32BitOnly || (mi.totalMem > 0 && mi.totalMem <= 2650L * 1024L * 1024L);
+        } catch (Throwable ignored) {}
+        String ua = ws.getUserAgentString();
+        String nextUa = ua;
+        if (tv && !nextUa.contains("Android TV")) nextUa += " Android TV";
+        if (lowRam && !nextUa.contains("LowRam")) nextUa += " LowRam";
+        if (!nextUa.equals(ua)) {
+            ws.setUserAgentString(nextUa);
             this.bridge.getWebView().reload();
         }
     }

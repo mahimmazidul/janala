@@ -1,4 +1,5 @@
 /** Small synchronous settings store (localStorage, safe on every TV). */
+import { isLowRam } from './platform';
 import { cleanOrder } from '@janala/core';
 
 export interface Settings {
@@ -86,6 +87,8 @@ function load(): Settings {
     if (saved.directoryUrl === 'https://janala-directory.workers.dev') delete saved.directoryUrl;
     // the old "external player" switch is now the "Ask every time" player choice
     if (saved.externalPlayer) Object.assign(saved, { externalPlayer: false, nativePlayer: true, playerEngine: 'ask' });
+    // budget 32-bit / low-RAM Android TVs: keep background menu music off by default unless chosen
+    if (saved.bgMusic === undefined && isLowRam()) saved.bgMusic = false;
     // one Janala player now (the Janala Next look, on VLC with ExoPlayer as a backup): the old
     // "ExoPlayer" choice and the "Janala player" switch are gone
     if (saved.playerEngine === 'exo') saved.playerEngine = 'vlc';

@@ -12,7 +12,7 @@ import { isTV } from '../lib/platform';
 import { settings } from '../lib/settings';
 import { Button, Zone } from './ui';
 
-const NEWS_ID = '2026-12-31a';
+const NEWS_ID = '2026-12-31b';
 const TELEGRAM = 'https://t.me/+81JRX2cBNJFhNWM1';
 const SEEN = 'janala:news-seen';
 /** the first few points show; the rest open with "আরও দেখুন" */
@@ -25,6 +25,7 @@ export function showWhatsNew() {
 
 /** [English, Bangla] — shown in the app's language */
 const POINTS: [string, string][] = [
+  ['Budget Android TVs (32-bit / low-RAM, e.g. Pentanik): automatically switches to TV Lite mode and turns off background menu music by default so weak TVs no longer freeze (needs the new APK 0.49)', 'বাজেট Android TV (কম RAM / 32-bit, যেমন Pentanik): নিজে থেকেই TV Lite মোডে চলে এবং ব্যাকগ্রাউন্ড মিউজিক ডিফল্ট অফ থাকে, যাতে কম ক্ষমতার টিভি আর হ্যাং বা ফ্রিজ না হয় (নতুন APK 0.49 লাগবে)'],
   ['Live online count: while Anonymous statistics are on, the app sends a tiny 3-minute heartbeat (general section only, never film or channel names) kept in memory for 5 minutes. Switch it off any time in Settings → Anonymous statistics', 'অনলাইন ডিভাইস গণনা: নাম-পরিচয়হীন পরিসংখ্যান চালু থাকলে অ্যাপ খোলা থাকা অবস্থায় প্রতি ৩ মিনিটে ছোট একটি সিগন্যাল (শুধু সাধারণ অংশ, কখনোই মুভি বা চ্যানেলের নাম নয়) ৫ মিনিটের জন্য মেমোরিতে থাকে। Settings → নাম-পরিচয়হীন পরিসংখ্যান থেকে যেকোনো সময় বন্ধ করতে পারবেন'],
   ['Sleep timer: the moon button in the player stops films and live TV by itself after 30, 60 or 90 minutes. A minute before the end you can press “Keep playing” (Android: needs the new APK)', 'স্লিপ টাইমার: প্লেয়ারের চাঁদ বোতামে চাপলে ৩০, ৬০ বা ৯০ মিনিট পর মুভি বা লাইভ টিভি নিজে বন্ধ হয়। বন্ধ হওয়ার এক মিনিট আগে “চালু রাখুন” চাপলে চলতে থাকে (Android-এ নতুন APK লাগবে)'],
   ['New episodes: when a series in your ♥ Favourites gets a new episode, Home shows it in its own row', 'নতুন পর্ব: ♥ পছন্দের সিরিজে নতুন পর্ব এলে হোমে আলাদা সারিতে দেখা যায়'],
