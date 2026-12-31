@@ -409,6 +409,7 @@ public class JanalaVlcActivity extends Activity implements NextChrome.Host, Play
         chans = LiveChans.take();
         front = new java.lang.ref.WeakReference<>(this);
         boolean live = chans != null || (url != null && url.contains(".m3u8"));
+        TitleBright.apply(this, videoKey, in.getStringExtra("brightness"), live);
         isLive = live;
         spot = live ? null : new LastSpot(this, in);
         sound = new SoundFocus(this, new SoundFocus.Player() {
@@ -1118,6 +1119,10 @@ public class JanalaVlcActivity extends Activity implements NextChrome.Host, Play
             }
             if ((a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) && mode != 0) {
                 endFast();
+                if (mode == 3) {
+                    float b = getWindow().getAttributes().screenBrightness;
+                    TitleBright.save(this, videoKey, b, isLive);
+                }
                 if (mode == 4) { SubLift.save(this, subLift); showHud(L("সাবটাইটেলের জায়গা মনে রাখা হলো", "Subtitle position saved"), 900); }
                 if (mode == 1 && mp != null) { mp.setTime(seekTo); lastTimeMs = seekTo; }
                 ui.post(() -> { ui.removeCallbacks(hideHud); ui.postDelayed(hideHud, 500); });
@@ -1143,7 +1148,7 @@ public class JanalaVlcActivity extends Activity implements NextChrome.Host, Play
             if (chans != null && (k == KeyEvent.KEYCODE_CHANNEL_UP || k == KeyEvent.KEYCODE_MEDIA_NEXT)) { channel(1); return true; }
             if (chans != null && (k == KeyEvent.KEYCODE_CHANNEL_DOWN || k == KeyEvent.KEYCODE_MEDIA_PREVIOUS)) { channel(-1); return true; }
             if (panel != null && panel.open()) return super.dispatchKeyEvent(e);
-            if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || k == KeyEvent.KEYCODE_MEDIA_PLAY || k == KeyEvent.KEYCODE_MEDIA_PAUSE) { playPause(); return true; }
+            if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || k == KeyEvent.KEYCODE_MEDIA_PLAY || k == KeyEvent.KEYCODE_MEDIA_PAUSE || k == KeyEvent.KEYCODE_SPACE || k == KeyEvent.KEYCODE_K) { playPause(); return true; }
             if (k == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) { skip(30); return true; }
             if (k == KeyEvent.KEYCODE_MEDIA_REWIND) { skip(-30); return true; }
             if (chrome.view.getVisibility() != View.VISIBLE) {

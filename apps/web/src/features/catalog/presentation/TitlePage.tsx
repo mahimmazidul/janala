@@ -218,16 +218,40 @@ export function TitlePage() {
             </div>
             {(m?.overview || cur?.overview) && <p className="mt-4 text-[15px] leading-relaxed text-white/80 md:text-base">{m?.overview || cur?.overview}</p>}
             {(m?.director?.length || m?.cast?.length) && (
-              <div className="mt-3 space-y-1 text-sm text-white/60">
+              <div className="mt-3 space-y-2 text-sm text-white/60">
                 {m?.director?.length ? (
-                  <p>
-                    <span className="text-white/40">{t('director')}:</span> {m.director.join(', ')}
-                  </p>
+                  <Zone className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-white/40">{t('director')}:</span>
+                    {m.director.map((name) => (
+                      <F
+                        key={name}
+                        onPress={() => {
+                          try { sessionStorage.setItem('q', name); } catch { /* ignore */ }
+                          nav('/search?q=' + encodeURIComponent(name));
+                        }}
+                        className="rounded-full bg-white/5 px-2.5 py-0.5 text-white/80 hover:bg-white/15 hover:text-white [&.is-focused]:bg-white [&.is-focused]:text-black"
+                      >
+                        {name}
+                      </F>
+                    ))}
+                  </Zone>
                 ) : null}
                 {m?.cast?.length ? (
-                  <p className="line-clamp-2">
-                    <span className="text-white/40">{t('cast')}:</span> {m.cast.join(', ')}
-                  </p>
+                  <Zone className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-white/40">{t('cast')}:</span>
+                    {m.cast.map((name) => (
+                      <F
+                        key={name}
+                        onPress={() => {
+                          try { sessionStorage.setItem('q', name); } catch { /* ignore */ }
+                          nav('/search?q=' + encodeURIComponent(name));
+                        }}
+                        className="rounded-full bg-white/5 px-2.5 py-0.5 text-white/80 hover:bg-white/15 hover:text-white [&.is-focused]:bg-white [&.is-focused]:text-black"
+                      >
+                        {name}
+                      </F>
+                    ))}
+                  </Zone>
                 ) : null}
               </div>
             )}

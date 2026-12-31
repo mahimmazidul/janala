@@ -148,6 +148,29 @@ describe('catalog + search', () => {
     const withMeta = cat.map((t) => (t.title === 'Pathaan' ? { ...t, meta: { title: 'Pathan Special Edition' } } : t));
     expect(search(withMeta, 'Special Edition')[0].title).toBe('Pathaan');
   });
+  it('search always shows latest first within each match tier', () => {
+    const multi = (title: string, year: number, count: number): RawItem[] =>
+      Array.from({ length: count }, (_, i) => item(`s${i}`, title, year));
+    const kings = buildCatalog([
+      ...multi('King', 2008, 5),
+      ...multi('King', 2002, 4),
+      ...multi('King', 2022, 2),
+      ...multi('King', 2026, 1),
+      ...multi('King Kong', 2005, 5),
+      ...multi('Kingdom of the Planet of the Apes', 2024, 5),
+      ...multi('King Kaew', 2026, 1),
+    ]);
+    expect(search(kings, 'king').map((t) => `${t.title} (${t.year})`)).toEqual([
+      'King (2026)',
+      'King (2022)',
+      'King (2008)',
+      'King (2002)',
+      'King Kaew (2026)',
+      'Kingdom of the Planet of the Apes (2024)',
+      'King Kong (2005)',
+    ]);
+    expect(search(kings, 'king 2008')[0].year).toBe(2008);
+  });
 });
 
 import { mediaUrls } from '../src/html';

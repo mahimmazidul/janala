@@ -114,6 +114,7 @@ public class JanalaPlayerActivity extends Activity implements NextChrome.Host, P
             @Override public void play() { if (player != null) player.play(); }
         });
         if (videoKey == null || videoKey.isEmpty()) videoKey = url;
+        TitleBright.apply(this, videoKey, in.getStringExtra("brightness"), live);
 
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
                 .setEnableDecoderFallback(true)
@@ -669,6 +670,10 @@ public class JanalaPlayerActivity extends Activity implements NextChrome.Host, P
             }
             if ((a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) && mode != 0) {
                 endFast();
+                if (mode == 3) {
+                    float b = getWindow().getAttributes().screenBrightness;
+                    TitleBright.save(this, videoKey, b, isLive);
+                }
                 if (mode == 4) { SubLift.save(this, subLift); showHud("Subtitle position saved", 900); }
                 if (mode == 1 && player != null) player.seekTo(seekTo);
                 ui.removeCallbacks(hideHud);
@@ -684,7 +689,7 @@ public class JanalaPlayerActivity extends Activity implements NextChrome.Host, P
         if (chrome != null && chrome.sleepKey(e)) return true;
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             int k = e.getKeyCode();
-            if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || k == KeyEvent.KEYCODE_MEDIA_PLAY || k == KeyEvent.KEYCODE_MEDIA_PAUSE) { playPause(); return true; }
+            if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || k == KeyEvent.KEYCODE_MEDIA_PLAY || k == KeyEvent.KEYCODE_MEDIA_PAUSE || k == KeyEvent.KEYCODE_SPACE || k == KeyEvent.KEYCODE_K) { playPause(); return true; }
             if (chrome.view.getVisibility() != View.VISIBLE) {
                 if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) { playPause(); setControls(true); chrome.playButton().requestFocus(); return true; }
                 if (k == KeyEvent.KEYCODE_DPAD_LEFT) { skip(-10); showHud("−10s", 600); return true; }

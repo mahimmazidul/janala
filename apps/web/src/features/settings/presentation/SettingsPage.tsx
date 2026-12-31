@@ -432,6 +432,36 @@ export function SettingsPage() {
             </Zone>
           </div>
         )}
+        {/* #220: Android phone/tablet player brightness default (each movie/series also remembers its own) */}
+        {isAndroid() && !isTV() && (
+          <div>
+            <p className="font-semibold">{lang === 'bn' ? 'প্লেয়ারের ডিফল্ট ব্রাইটনেস' : 'Default player brightness'}</p>
+            <p className="mb-3 text-sm text-white/55">
+              {lang === 'bn'
+                ? 'প্রতিটা মুভি বা সিরিজের ব্রাইটনেস আলাদা করে মনে রাখে। আগে সেট না করা থাকলে এখান থেকে শুরু হবে।'
+                : 'Remembers brightness separately for each movie/series. Used when a title has no saved brightness yet.'}
+            </p>
+            <Zone className="flex flex-wrap gap-2">
+              {([
+                ['system', lang === 'bn' ? 'সিস্টেম' : 'System'],
+                ['max', lang === 'bn' ? '১০০%' : '100%'],
+              ] as const).map(([v, label]) => (
+                <Button
+                  key={v}
+                  variant={(s.defaultBrightness ?? 'system') === v ? 'primary' : 'glass'}
+                  className="text-sm"
+                  onPress={async () => {
+                    settings.set({ defaultBrightness: v });
+                    if (v === 'max' && (await nativeLevel()) < 50)
+                      toast(lang === 'bn' ? 'সেভ হয়েছে। কাজ করতে নতুন অ্যাপ (0.50) লাগবে' : 'Saved. Needs the new app (0.50) to take effect', 'err');
+                  }}
+                >
+                  {label}
+                </Button>
+              ))}
+            </Zone>
+          </div>
+        )}
         <Toggle
           on={s.hideCam}
           onPress={() => {
