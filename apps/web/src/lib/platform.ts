@@ -44,10 +44,11 @@ const OLD_ENGINE = (() => {
     if (!(window.CSS && CSS.supports && CSS.supports('aspect-ratio', '1 / 1'))) return true;
     const ua = navigator.userAgent;
     if (/Tizen|SMART-TV|SmartTV|Web0S|webOS/i.test(ua)) return true;
-    // every Android TV box / stick gets the lighter mode: weak chips, and the remote must stay instant
-    return /Android/i.test(ua) && (/Android TV|AFT|BRAVIA|MiTV|GoogleTV|leanback/i.test(ua) || navigator.maxTouchPoints === 0);
+    // every Android TV box / stick and 32-bit low-RAM Android device gets the lighter mode
+    return /Android/i.test(ua) && (/Android TV|LowRam|AFT|BRAVIA|MiTV|GoogleTV|leanback/i.test(ua) || navigator.maxTouchPoints === 0);
   } catch {
     return true;
   }
 })();
 export const isOldEngine = () => OLD_ENGINE;
+export const isLowRam = () => /\bLowRam\b/.test(navigator.userAgent);
