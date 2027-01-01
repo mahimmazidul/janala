@@ -73,7 +73,7 @@ kotlin/
    - Catalog scan: `Semaphore(2..4)` per-server workers, `SupervisorJob`, cancellation on screen/scope exit.
    - All heavy parsing (HTML/JSON/filename regex) on `Dispatchers.Default`, never main.
 3. **Streaming, capped network reads**: every request has `deadlineMs`, `maxBytes`, `connectTimeout`; body parsed via streaming `BufferedSource` so a 100 MB listing can never OOM. Ported from `packages/core/src/http.ts`.
-4. **Bounded caches**: `LinkedHashMap` LRU with entry + byte caps for parsed items, channels and metadata; Coil memory cache capped at `min(12% heap, 48 MB)`, `bitmapPool` disabled, 2:3 poster placeholders prevent layout shift.
+4. **Bounded caches**: `LinkedHashMap` LRU with entry + byte caps for parsed items, channels and metadata; Coil decode cache capped at `min(12% heap, 48 MB)` with crossfade disabled, 2:3 poster placeholders prevent layout shift.
 5. **No >1 MB IPC/saved state**: state is held in a `ViewModel`-like `Repository` and persisted in chunked JSON files (fixes the documented Android state-kill bug).
 6. **16 KB page size / Android 15+**: targetSdk 35, edge-to-edge with `WindowInsets`, `foregroundServiceType="dataSync"`, predictive back, no 4 KB-only native lib in the default build; optional libVLC flavor available for maximum codec compatibility.
 
@@ -107,9 +107,10 @@ kotlin/
 - `kotlin/app/build.gradle.kts` decodes `ANDROID_KEYSTORE_B64` to `app/janala.jks` (git-ignored) and
   signs `release` with store/pass/alias from secrets (fallback alias `janala`, matching current build).
 - `versionCode = 100` (> current 50), `versionName = "1.0.0"`, same `applicationId = "net.janala.app"`.
-- `.github/workflows/kotlin.yml`: unit tests → `assembleRelease` → signature verification (`apksigner`
-  / `keytool -printcert`) → artifact `Janala-Kotlin-Android.apk` → optional beta release upload on
-  `workflow_dispatch`/merge. Existing `build.yml` is left intact so the live app is never broken.
+- `.github/workflows/kotlin.yml`: unit tests → `assembleRelease` → signature verification
+  (`apksigner verify --print-certs`, v1/v2/v3 aware, compared with the released APK's SHA-256
+  certificate digest) + 16 KB page check → artifact `Janala-Kotlin-Android.apk`. Publishing stays
+  with the owner's release workflow; existing `build.yml` is left intact so the live app is never broken.
 - **Never** commit `token.txt`, keystore, or any secret to git; `token.txt` lives outside the repo in
   the workspace root with mode 600.
 
