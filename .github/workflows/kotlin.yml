@@ -1,0 +1,81 @@
+# Native Kotlin Janala build: tests, release signing with the official Janala keystore,
+# certificate verification and APK artifact. Heavy Gradle work runs here, not locally.
+name: Kotlin Native Android
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'kotlin/**'
+      - '.github/workflows/kotlin.yml'
+  push:
+    branches:
+      - 'ai/kotlin-native-rewrite'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kotlin-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+  ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+  ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        working-directory: kotlin
+        run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest --no-daemon
+
+      - name: Build signed release APK
+        working-directory: kotlin
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Janala-Kotlin-Android.apk"
+
+      - name: Verify signing certificate (updatable APK)
+        run: |
+          echo "Built APK signature:"
+          keytool -printcert -jarfile Janala-Kotlin-Android.apk | grep -E 'Owner:|SHA256:'
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            # Compare with the currently released Janala APK: identical certificate = installs as an update.
+            curl -fsSL --max-time 30 -o official.apk \
+              https://github.com/shamim0183/janala/releases/download/beta/Janala-Android.apk || true
+            if [ -f official.apk ]; then
+              A=$(keytool -printcert -jarfile Janala-Kotlin-Android.apk | grep -m1 SHA256: | awk '{print $2}')
+              B=$(keytool -printcert -jarfile official.apk | grep -m1 SHA256: | awk '{print $2}')
+              if [ "$A" = "$B" ]; then
+                echo "✅ Signature matches released Janala — APK is updatable."
+              else
+                echo "::warning::Signature differs from released Janala APK; check keystore secrets."
+              fi
+            fi
+          fi
+          # Android 15 16 KB page size check: native libraries (if any) must be 16 KB aligned.
+          if unzip -l Janala-Kotlin-Android.apk | grep -q '\.so$'; then
+            echo "Native .so present — verify 16 KB ELF alignment for Android 15+"
+          else
+            echo "✅ No native .so libraries — 16 KB page-size safe by construction."
+          fi
+
+      # Release publishing stays with the owner's release workflow; this CI only builds,
+      # signs, verifies the certificate and uploads the APK artifact for review.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: janala-kotlin-android
+          path: Janala-Kotlin-Android.apk

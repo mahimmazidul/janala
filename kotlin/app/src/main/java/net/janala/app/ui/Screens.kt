@@ -1,0 +1,512 @@
+// Main Compose screens for phone and Android TV.
+package net.janala.app.ui
+
+import android.app.DownloadManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import net.janala.app.data.AppContainer
+import net.janala.app.data.Channel
+import net.janala.app.data.MediaFile
+import net.janala.app.data.Progress
+import net.janala.app.data.Resolved
+import net.janala.app.data.ServerEntry
+import net.janala.app.data.WatchProgress
+import net.janala.app.domain.I18n
+import net.janala.app.domain.buildRows
+import net.janala.app.domain.liveCatLabel
+import net.janala.app.domain.searchTitles
+import net.janala.app.domain.titleKey
+import net.janala.app.player.PlayRequest
+
+@Composable
+private fun tr(container: AppContainer, key: String): String {
+    val s by container.repo.settings.collectAsState()
+    return I18n.t(key, s.lang == "bn")
+}
+
+@Composable
+fun HomeScreen(
+    container: AppContainer,
+    onOpenTitle: (net.janala.app.data.Title) -> Unit,
+    onPlay: (PlayRequest) -> Unit,
+    onBrowse: () -> Unit,
+) {
+    val titles by container.repo.titles.collectAsState()
+    val watch by container.repo.watch.collectAsState()
+    val p by container.repo.progress.collectAsState()
+    val s by container.repo.settings.collectAsState()
+    val bn = s.lang == "bn"
+
+    val rows = remember(titles, s.pinRows) { buildRows(titles, s.pinRows) }
+    val heroSpot = watch.firstOrNull { !it.isLive }
+    val heroTitle = titles.firstOrNull()
+
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(196.dp).padding(horizontal = 12.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF3A1422), Color(0xFF151019)))),
+            ) {
+                Box(Modifier.fillMaxWidth().height(196.dp).background(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF07070A)))
+                ))
+                Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
+                    Text(tr(container, "continue"), color = Brand400, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                    Text(heroSpot?.title ?: heroTitle?.title ?: tr(container, "onboardingTitle"),
+                        style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(heroSpot?.let { formatTime(it.positionMs) + " / " + formatTime(it.durationMs) } ?: tr(container, "discovering"),
+                        style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = {
+                        if (heroSpot != null) {
+                            onPlay(PlayRequest(heroSpot.title, "", heroSpot.positionMs, false, heroSpot.key))
+                        } else if (heroTitle != null) {
+                            onOpenTitle(heroTitle)
+                        }
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(tr(container, "play"), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        item { ProgressBar(p) }
+        if (watch.isNotEmpty()) {
+            item {
+                PosterRow(tr(container, "continue"), watch.mapNotNull { w ->
+                    titles.firstOrNull { titleKey(it.title, it.year, it.type) == titleKey(w.title, null, "movie") }
+                }, onOpenTitle, action = tr(container, "seeAll"), onAction = onBrowse)
+            }
+        }
+        items(rows.keys.toList()) { row ->
+            PosterRow(if (bn && row in BN_ROWS) BN_ROWS[row]!! else row, rows[row].orEmpty(), onOpenTitle)
+        }
+    }
+}
+
+private val BN_ROWS = mapOf(
+    "Continue Watching" to "চালিয়ে দেখুন", "Bangla" to "বাংলা", "Hindi" to "হিন্দি",
+    "English" to "ইংরেজি", "Anime" to "অ্যানিমে", "Animation" to "অ্যানিমেশন",
+    "Dual Audio" to "ডুয়াল অডিও", "4K" to "৪কে", "South Indian" to "সাউথ ইন্ডিয়ান",
+    "Korean" to "কোরিয়ান", "Documentary" to "ডকুমেন্টারি", "Wrestling" to "রেসলিং",
+    "Foreign" to "বিদেশি", "IMDb Top" to "IMDb টপ",
+)
+
+@Composable
+fun SearchScreen(
+    container: AppContainer,
+    onOpenTitle: (net.janala.app.data.Title) -> Unit,
+    onVoice: () -> Unit,
+    externalQuery: String = "",
+) {
+    val titles by container.repo.titles.collectAsState()
+    var query by remember { mutableStateOf(externalQuery) }
+    LaunchedEffect(externalQuery) { if (externalQuery.isNotBlank()) query = externalQuery }
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = query, onValueChange = { query = it },
+            placeholder = { Text(tr(container, "searchHint")) },
+            leadingIcon = { Icon(Icons.Filled.Search, null) },
+            trailingIcon = {
+                IconButton(onClick = onVoice) { Icon(AppIcons.Mic, contentDescription = tr(container, "voice"), tint = Brand400) }
+            },
+            singleLine = true, modifier = Modifier.fillMaxWidth().padding(12.dp),
+        )
+        val quick = listOf("Bangla", "Dual Audio", "2025", "1080p", "Anime", "Hindi")
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 12.dp)) {
+            quick.take(4).forEach { q -> FilterChip(selected = query == q, onClick = { query = q }, label = { Text(q, style = MaterialTheme.typography.bodySmall) }) }
+        }
+        val results = remember(query, titles) { searchTitles(titles, query, 160) }
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            items(results, key = { it.key }) { t ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenTitle(t) }.padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(40.dp, 56.dp).clip(RoundedCornerShape(6.dp)).background(Ink800))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(listOfNotNull(t.year?.toString(), t.quality, "${t.sources.size} servers").joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TitleScreen(
+    container: AppContainer,
+    key: String,
+    onBack: () -> Unit,
+    onPlay: (PlayRequest) -> Unit,
+    onDownload: (MediaFile, String) -> Unit,
+) {
+    val titles by container.repo.titles.collectAsState()
+    val t = titles.firstOrNull { it.key == key }
+    val scope = rememberCoroutineScope()
+    var resolved by remember { mutableStateOf<Resolved?>(null) }
+    var chosen by remember { mutableStateOf<MediaFile?>(null) }
+    val inList = key in container.repo.myList.collectAsState().value
+
+    if (t == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading…") }
+        return
+    }
+    LaunchedEffect(key) {
+        val source = container.repo.bestSource(t.sources)
+        if (source != null) resolved = container.repo.resolve(source)
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+        item {
+            Box(Modifier.fillMaxWidth().height(220.dp).background(
+                Brush.linearGradient(listOf(Color(0xFF3A1422), Ink950))
+            )) {
+                IconButton(onClick = onBack, modifier = Modifier.padding(8.dp)) {
+                    Icon(Icons.Filled.Close, contentDescription = "Back")
+                }
+                Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+                    Text(t.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(t.year?.toString(), t.quality, "${t.sources.size} servers", t.meta?.overview).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                        Button(onClick = {
+                            val f = chosen ?: resolved?.files?.firstOrNull() ?: resolved?.episodes?.firstOrNull()?.files?.firstOrNull()
+                            if (f != null) onPlay(PlayRequest(t.title, f.url, 0, false, t.key, f.subs))
+                        }) {
+                            Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(tr(container, "play"))
+                        }
+                        Button(onClick = { container.repo.toggleMyList(t.key) },
+                            colors = ButtonDefaults.buttonColors(containerColor = Ink700)) {
+                            Icon(if (inList) Icons.Filled.Check else AppIcons.Download, null)
+                        }
+                    }
+                }
+            }
+        }
+        item { SectionHeader(tr(container, "files")) }
+        val files = resolved?.files.orEmpty() + resolved?.episodes?.flatMap { it.files }.orEmpty()
+        if (files.isEmpty()) {
+            item { Text(tr(container, "serverFail"), color = Muted, modifier = Modifier.padding(16.dp)) }
+        }
+        items(files) { f ->
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                    .clickable {
+                        chosen = f
+                        onPlay(PlayRequest(t.title, f.url, 0, false, t.key, f.subs))
+                    },
+                colors = CardDefaults.cardColors(containerColor = Ink850),
+            ) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(f.name.ifEmpty { t.title }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(listOfNotNull(f.quality, f.format, if (f.size > 0) formatBytes(f.size) else null).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    IconButton(onClick = { onDownload(f, t.title) }) { Icon(AppIcons.Download, null) }
+                }
+            }
+        }
+        item { SectionHeader(tr(container, "servers")) }
+        items(t.sources) { src ->
+            val srv = container.repo.servers.collectAsState().value.firstOrNull { it.id == src.serverId }
+            Text("${srv?.name ?: src.serverId} · ${src.quality ?: "HD"}",
+                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp))
+        }
+    }
+}
+
+@Composable
+fun LiveScreen(
+    container: AppContainer,
+    onPlay: (PlayRequest) -> Unit,
+) {
+    val allChannels by container.repo.channels.collectAsState()
+    val healthy by container.live.healthyIds.collectAsState()
+    val groups = remember(allChannels, healthy) { container.live.groupedChannels() }
+    val s by container.repo.settings.collectAsState()
+    var cat by remember { mutableStateOf("") }
+    val allLabel = tr(container, "all")
+    val effectiveCat = if (cat.isEmpty() || (cat != allLabel && !groups.containsKey(cat))) {
+        groups.keys.firstOrNull() ?: allLabel
+    } else cat
+    val cats = remember(groups, allLabel) { listOf(allLabel) + groups.keys.sortedBy { net.janala.app.domain.liveCatRank(it) } }
+    val channels = groups[effectiveCat].orEmpty() + if (effectiveCat == allLabel) groups.values.flatten().distinctBy { it.id } else emptyList()
+
+    Column(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.lazy.LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(cats) { c ->
+                FilterChip(selected = effectiveCat == c, onClick = { cat = c },
+                    label = { Text(if (s.lang == "bn") liveCatLabel(c, true) else c, style = MaterialTheme.typography.bodySmall) })
+            }
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            items(channels.distinctBy { it.id }, key = { it.id }) { ch ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                        .clickable { onPlay(PlayRequest(ch.name, ch.url, 0, true, "live:${ch.id}")) },
+                    colors = CardDefaults.cardColors(containerColor = Ink850),
+                ) {
+                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)).background(Brand.copy(alpha = 0.25f)),
+                            contentAlignment = Alignment.Center) {
+                            Text(ch.name.take(2).uppercase(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(ch.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(ch.category.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(tr(container, "live"), color = BdGreen, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ServersScreen(container: AppContainer) {
+    val servers by container.repo.servers.collectAsState()
+    val p by container.repo.progress.collectAsState()
+    var url by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(value = url, onValueChange = { url = it },
+                placeholder = { Text("http://10.x.x.x/") }, singleLine = true, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = {
+                scope.launch {
+                    error = null
+                    runCatching { container.repo.addServer(url) }.onFailure { error = it.message }
+                    url = ""
+                }
+            }) { Text(tr(container, "addServer")) }
+        }
+        if (error != null) Text(error!!, color = Brand400, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp))
+        ProgressBar(p)
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Button(onClick = { container.repo.scanAll(force = true) }) {
+                Icon(Icons.Filled.Refresh, null); Spacer(Modifier.width(4.dp)); Text(tr(container, "scanning"))
+            }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { scope.launch { container.live.checkAll() } },
+                colors = ButtonDefaults.buttonColors(containerColor = Ink700)) { Text("Check live channels") }
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            items(servers.sortedBy { it.name.lowercase() }, key = { it.id }) { s ->
+                ServerRow(s, container)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServerRow(s: ServerEntry, container: AppContainer) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(s.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${s.url} · ${s.kind.name.lowercase()}" + if (s.reachable) " · ${tr(container, "working")}" else "",
+                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Switch(checked = s.enabled, onCheckedChange = { container.repo.setServerEnabled(s.id, it) })
+    }
+}
+
+@Composable
+fun LibraryScreen(container: AppContainer, mode: String, onPlay: (PlayRequest) -> Unit) {
+    val titles by container.repo.titles.collectAsState()
+    val my by container.repo.myList.collectAsState()
+    val downloads by container.downloads.downloads.collectAsState()
+    val local by container.downloads.local.collectAsState()
+    LaunchedEffect(mode) { container.downloads.refresh() }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        when (mode) {
+            "list" -> items(titles.filter { it.key in my }) { PosterCard(it, onClick = {}) }
+            "downloads" -> items(downloads) { d ->
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(d.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (d.status == DownloadManager.STATUS_RUNNING) {
+                            LinearProgressIndicator(progress = { d.progress / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                        } else Text("${d.progress}%", style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (d.status == DownloadManager.STATUS_SUCCESSFUL && d.uri.isNotBlank()) {
+                        IconButton(onClick = { onPlay(PlayRequest(d.title, d.uri, 0, false, "local:${d.id}")) }) {
+                            Icon(Icons.Filled.PlayArrow, null)
+                        }
+                    }
+                }
+            }
+            else -> items(local) { v ->
+                Row(Modifier.fillMaxWidth().clickable { onPlay(PlayRequest(v.title, v.uri, 0, false, "local:${v.id}")) }
+                    .padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.PlayArrow, null, tint = Brand400)
+                    Spacer(Modifier.width(10.dp))
+                    Text(v.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(container: AppContainer, onReload: () -> Unit) {
+    val s by container.repo.settings.collectAsState()
+    val scope = rememberCoroutineScope()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+        item { SectionHeader(tr(container, "language")) }
+        item {
+            Row(Modifier.padding(horizontal = 14.dp)) {
+                FilterChip(selected = s.lang == "bn", onClick = { container.repo.updateSettings { it.copy(lang = "bn") }; onReload() }, label = { Text("বাংলা") })
+                Spacer(Modifier.width(8.dp))
+                FilterChip(selected = s.lang == "en", onClick = { container.repo.updateSettings { it.copy(lang = "en") }; onReload() }, label = { Text("English") })
+            }
+        }
+        item { SectionHeader(tr(container, "playerEngine")) }
+        item {
+            Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("exo", "vlcapp", "mx", "ask").forEach { eng ->
+                    FilterChip(selected = s.playerEngine == eng, onClick = { container.repo.updateSettings { it.copy(playerEngine = eng) } },
+                        label = { Text(eng, style = MaterialTheme.typography.bodySmall) })
+                }
+            }
+        }
+        item { SectionHeader(tr(container, "privacy")) }
+        item { ToggleRow(tr(container, "shareServers"), s.shareServers) { container.repo.updateSettings { x -> x.copy(shareServers = it) } } }
+        item { ToggleRow(tr(container, "hideCam"), s.hideCam) { container.repo.updateSettings { x -> x.copy(hideCam = it) } } }
+        item { ToggleRow("Intro / background sound", s.introSound) { container.repo.updateSettings { x -> x.copy(introSound = it) } } }
+        item { SectionHeader(tr(container, "backup")) }
+        item {
+            Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    val json = container.sync.exportJson()
+                    container.repo.store.put("last_backup", json)
+                }) { Text("Export") }
+                Button(onClick = {
+                    container.repo.store.get<String>("last_backup")?.let { container.sync.importJson(it) }
+                }, colors = ButtonDefaults.buttonColors(containerColor = Ink700)) { Text("Restore") }
+            }
+        }
+        item { SectionHeader(tr(container, "about")) }
+        item {
+            Column(Modifier.padding(horizontal = 14.dp)) {
+                Text("Janala Kotlin · 1.0.0 (100)", style = MaterialTheme.typography.bodyMedium)
+                Text("Android 15+ · net.janala.app", style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { scope.launch { container.updater.check() } }) { Text(tr(container, "checkUpdate")) }
+                val v by container.repo.version.collectAsState()
+                if (v != null && container.updater.updateAvailable()) {
+                    Button(onClick = { v?.android?.url?.let { container.updater.downloadAndInstall(it) } }) {
+                        Text(tr(container, "update") + " ${v?.version}")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { container.repo.clearImageCache(container.repo.context) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Ink700)) { Text(tr(container, "clearCache")) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+fun OnboardingScreen(container: AppContainer, onDone: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Ink950).padding(24.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("জানালা", style = MaterialTheme.typography.titleLarge, color = Brand400)
+            Spacer(Modifier.height(16.dp))
+            Text(tr(container, "onboardingTitle"), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            Text(tr(container, "onboardingText"), style = MaterialTheme.typography.bodyMedium, color = Muted)
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = { container.repo.updateSettings { it.copy(onboarded = true) }; onDone() }) {
+                Text(tr(container, "getStarted"))
+            }
+        }
+    }
+}
+
+fun formatTime(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val s = total % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
+fun formatBytes(bytes: Long): String {
+    val units = listOf("B", "KB", "MB", "GB")
+    var v = bytes.toDouble()
+    var i = 0
+    while (v >= 1024 && i < units.lastIndex) { v /= 1024; i++ }
+    return "%.1f %s".format(v, units[i])
+}
