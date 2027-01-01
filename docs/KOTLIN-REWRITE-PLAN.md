@@ -113,6 +113,11 @@ kotlin/
   with the owner's release workflow; existing `build.yml` is left intact so the live app is never broken.
 - **Never** commit `token.txt`, keystore, or any secret to git; `token.txt` lives outside the repo in
   the workspace root with mode 600.
+- **Signing parity status:** CI verifies the built APK against the released `Janala-Android.apk`.
+  The secrets currently in `mahimmazidul/janala` produce certificate `cdc8163d…`, whereas released
+  APKs are signed with `8e249322…` (CN=Janala, O=Janala, C=BD). To install over existing user
+  devices, copy the original `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` and
+  `ANDROID_KEY_ALIAS` secrets from the release repository; CI will then report a signature match.
 
 ## 6. Delivery & rollout safety (AGENTS.md compliant)
 
