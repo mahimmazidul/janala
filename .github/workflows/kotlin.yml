@@ -43,6 +43,19 @@ jobs:
         working-directory: kotlin
         run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest --no-daemon
 
+      - name: Inspect signing keystore aliases
+        working-directory: kotlin
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > janala.jks
+            echo "Configured alias: ${ANDROID_KEY_ALIAS:-janala (default)}"
+            keytool -list -keystore janala.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" 2>/dev/null | grep 'PrivateKeyEntry' || true
+            for a in $(keytool -list -keystore janala.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" 2>/dev/null | grep 'PrivateKeyEntry' | cut -d, -f1); do
+              echo "Alias: $a"
+              keytool -list -v -keystore janala.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$a" 2>/dev/null | grep -m1 'SHA256:'
+            done
+          fi
+
       - name: Build signed release APK
         working-directory: kotlin
         run: |
