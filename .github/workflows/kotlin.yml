@@ -20,6 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  ANDROID_HOME: /usr/local/lib/android/sdk
   ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
   ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
   ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -51,7 +52,8 @@ jobs:
       - name: Verify signing certificate (updatable APK)
         run: |
           # apksigner reads v1/v2/v3 schemes (keytool -jarfile only reads v1 META-INF/*.RSA).
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" "$HOME/Android/Sdk/build-tools" -name apksigner 2>/dev/null | sort -V | tail -1)
+          echo "Using apksigner: $APKSIGNER"
           echo "Built APK signature:"
           "$APKSIGNER" verify --print-certs Janala-Kotlin-Android.apk | grep -E 'Signer #1 certificate (DN|SHA-256 digest)'
           if [ -n "$ANDROID_KEYSTORE_B64" ]; then
