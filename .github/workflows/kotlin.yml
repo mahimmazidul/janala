@@ -21,9 +21,9 @@ concurrency:
 
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
-  ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-  ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-  ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+  ANDROID_KEYSTORE_B64: ${{ secrets.KOTLIN_ANDROID_KEYSTORE_B64 || secrets.ANDROID_KEYSTORE_B64 }}
+  ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KOTLIN_ANDROID_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+  ANDROID_KEY_ALIAS: ${{ secrets.KOTLIN_ANDROID_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
 
 jobs:
   build:
@@ -56,17 +56,28 @@ jobs:
           echo "Using apksigner: $APKSIGNER"
           echo "Built APK signature:"
           "$APKSIGNER" verify --print-certs Janala-Kotlin-Android.apk 2>/dev/null | grep -E 'certificate (DN|SHA-256 digest)'
+          A=$("$APKSIGNER" verify --print-certs Janala-Kotlin-Android.apk 2>/dev/null | grep -m1 'SHA-256 digest' | awk '{print $NF}')
           if [ -n "$ANDROID_KEYSTORE_B64" ]; then
-            # Compare with the currently released Janala APK: identical certificate = installs as an update.
+            # Verify the APK was signed by the configured dedicated Kotlin signing key.
+            printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > kotlin/verify.jks
+            K=$(keytool -list -v -keystore kotlin/verify.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+              -alias "${ANDROID_KEY_ALIAS:-janala}" 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: //' | tr -d ': \r' | tr 'A-F' 'a-f')
+            A_CLEAN=$(printf '%s' "$A" | tr -d ': \r')
+            if [ -n "$A_CLEAN" ] && [ "$A_CLEAN" = "$K" ]; then
+              echo "✅ Signed with the configured Kotlin keystore — future Kotlin APKs install as updates."
+            else
+              echo "::error::APK signature does not match configured keystore."
+              exit 1
+            fi
+            # Informational comparison with the currently released legacy APK.
             curl -fsSL --max-time 60 -o official.apk \
               https://github.com/shamim0183/janala/releases/download/beta/Janala-Android.apk || true
             if [ -f official.apk ]; then
-              A=$("$APKSIGNER" verify --print-certs Janala-Kotlin-Android.apk 2>/dev/null | grep -m1 'SHA-256 digest' | awk '{print $NF}')
               B=$("$APKSIGNER" verify --print-certs official.apk 2>/dev/null | grep -m1 'SHA-256 digest' | awk '{print $NF}')
-              if [ -n "$A" ] && [ "$A" = "$B" ]; then
-                echo "✅ Signature matches released Janala — APK is updatable."
+              if [ "$A" = "$B" ]; then
+                echo "✅ Signature also matches released Janala — installs directly over existing installs."
               else
-                echo "::warning::Signature differs ($A vs $B) from released Janala APK. To ship as an update, copy the original ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS secrets from the release repository into this repository."
+                echo "ℹ️ Different from legacy release key ($B): installing over existing legacy installs requires copying the original keystore secrets from the release repository into KOTLIN_ANDROID_KEYSTORE_*."
               fi
             fi
           fi

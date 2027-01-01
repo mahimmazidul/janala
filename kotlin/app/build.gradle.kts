@@ -9,14 +9,19 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// CI decodes ANDROID_KEYSTORE_B64; forks without the secret get a debug-signed build.
-val keystoreFile = file(System.getenv("ANDROID_KEYSTORE") ?: "janala.jks")
-val keystoreB64 = System.getenv("ANDROID_KEYSTORE_B64")
-if (keystoreB64.isNullOrBlank().not() && !keystoreFile.exists()) {
-    keystoreFile.writeBytes(Base64.getDecoder().decode(keystoreB64!!.trim()))
+// CI decodes the dedicated Kotlin signing secret; falls back to the legacy secret,
+// then to a debug-signed build on forks. Dedicated secrets keep the live app's
+// existing signing key untouched.
+val keystoreFile = file(System.getenv("ANDROID_KEYSTORE") ?: "janala-kotlin.jks")
+val keystoreB64 = System.getenv("KOTLIN_ANDROID_KEYSTORE_B64")
+    ?: System.getenv("ANDROID_KEYSTORE_B64")
+if (!keystoreB64.isNullOrBlank() && !keystoreFile.exists()) {
+    keystoreFile.writeBytes(Base64.getDecoder().decode(keystoreB64.trim()))
 }
-val storePass = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
-val keyAliasName = System.getenv("ANDROID_KEY_ALIAS") ?: "janala"
+val storePass = System.getenv("KOTLIN_ANDROID_KEYSTORE_PASSWORD")
+    ?: System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+val keyAliasName = System.getenv("KOTLIN_ANDROID_KEY_ALIAS")
+    ?: System.getenv("ANDROID_KEY_ALIAS") ?: "janala"
 
 android {
     namespace = "net.janala.app"
