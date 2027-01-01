@@ -61,21 +61,21 @@ fun fetch(req: HttpRequest): HttpResponse {
     val call: Call = safeClient.newCall(builder.build())
     call.timeout().deadline(req.deadlineMs, TimeUnit.MILLISECONDS)
     call.execute().use { resp ->
-        val sb = StringBuilder(4096)
+        val bytes = java.io.ByteArrayOutputStream(8192)
         val source = resp.body?.source()
         if (source != null && req.method != "HEAD") {
             val buf = ByteArray(8192)
             val started = System.nanoTime()
             while (!source.exhausted()) {
-                if (sb.length >= req.maxBytes) break
+                if (bytes.size() >= req.maxBytes) break
                 if ((System.nanoTime() - started) / 1_000_000L > req.deadlineMs) break
-                val n = source.read(buf, 0, minOf(buf.size, req.maxBytes - sb.length))
+                val n = source.read(buf, 0, minOf(buf.size, req.maxBytes - bytes.size()))
                 if (n < 0) break
-                sb.append(String(buf, 0, n, Charsets.UTF_8))
+                bytes.write(buf, 0, n)
             }
         }
         val hdrs = resp.headers.toMultimap().mapValues { it.value.firstOrNull() ?: "" }
-        return HttpResponse(resp.code, resp.request.url.toString(), sb.toString(), hdrs)
+        return HttpResponse(resp.code, resp.request.url.toString(), String(bytes.toByteArray(), Charsets.UTF_8), hdrs)
     }
 }
 

@@ -268,7 +268,7 @@ suspend fun walkDirectory(
     data class Job(val url: String, val depth: Int, val trail: List<String>)
     val roots = if (server.roots.isNotEmpty()) server.roots.map { resolveUrl(server.url, it) } else listOf(server.url)
     var queue: List<Job> = roots.map { Job(it, 0, listOf(baseName(it))) }
-    val seen = HashSet<String>()
+    val seen = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     var emitted = 0
     val sem = Semaphore(concurrency)
     coroutineScope {

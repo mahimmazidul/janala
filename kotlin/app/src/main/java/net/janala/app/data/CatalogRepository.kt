@@ -62,7 +62,7 @@ class CatalogRepository(val context: Context) {
     private var scanJob: Job? = null
 
     init {
-        rebuildCatalog(store.cachedItems.isEmpty())
+        scope.launch(Dispatchers.Default) { rebuildCatalog(store.cachedItems.isEmpty()) }
         bootstrapJob = scope.launch { bootstrap() }
     }
 
@@ -146,7 +146,7 @@ class CatalogRepository(val context: Context) {
             store.put("last_discovery", System.currentTimeMillis())
         }
 
-        _version.value = DirectoryClient.versionInfo(_settings.value.directoryUrl)
+        _version.value = DirectoryClient.versionInfo(_settings.value.updateUrl)
         scanAll(force = false)
     }
 
@@ -200,14 +200,14 @@ class CatalogRepository(val context: Context) {
             val targets = _servers.value.filter { it.enabled && (force || it.lastScan == 0L) }
             _progress.value = Progress(0, targets.size, "Scanning servers…")
             val sem = Semaphore(SCAN_CONCURRENCY)
-            var done = 0
+            val done = java.util.concurrent.atomic.AtomicInteger(0)
             withContext(Dispatchers.IO) {
                 targets.map { server ->
                     async {
                         sem.withPermit {
                             runCatching { scanServer(server) }
-                            done++
-                            _progress.value = Progress(done, targets.size, "Scanning ${server.name}", done >= targets.size)
+                            val d = done.incrementAndGet()
+                            _progress.value = Progress(d, targets.size, "Scanning ${server.name}", d >= targets.size)
                         }
                     }
                 }.awaitAll()

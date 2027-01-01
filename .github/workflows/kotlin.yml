@@ -10,10 +10,13 @@ on:
       - '.github/workflows/kotlin.yml'
   push:
     branches:
-      - 'ai/kotlin-native-rewrite'
+      - 'main'
+    paths:
+      - 'kotlin/**'
+      - '.github/workflows/kotlin.yml'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: kotlin-android-${{ github.ref }}
@@ -21,9 +24,9 @@ concurrency:
 
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
-  ANDROID_KEYSTORE_B64: ${{ secrets.KOTLIN_ANDROID_KEYSTORE_B64 || secrets.ANDROID_KEYSTORE_B64 }}
-  ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KOTLIN_ANDROID_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
-  ANDROID_KEY_ALIAS: ${{ secrets.KOTLIN_ANDROID_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+  ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 || secrets.KOTLIN_ANDROID_KEYSTORE_B64 }}
+  ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || secrets.KOTLIN_ANDROID_KEYSTORE_PASSWORD }}
+  ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.KOTLIN_ANDROID_KEY_ALIAS }}
 
 jobs:
   build:
@@ -38,10 +41,16 @@ jobs:
           java-version: '17'
 
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.head_ref != '' }}
 
       - name: Unit tests
         working-directory: kotlin
         run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest --no-daemon
+
+      - name: Lint
+        working-directory: kotlin
+        run: chmod +x gradlew && ./gradlew :app:lintDebug --no-daemon
 
       - name: Build signed release APK
         working-directory: kotlin

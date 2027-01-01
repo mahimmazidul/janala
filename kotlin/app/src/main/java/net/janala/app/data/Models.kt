@@ -147,7 +147,8 @@ data class Settings(
     val defaultSpeed: Float = 1f,
     val defaultBrightness: String = "system", // system | max
     val hideCam: Boolean = false,
-    val directoryUrl: String = "https://janala.janala-bd.workers.dev",
+    val directoryUrl: String = "https://janala-directory.janala-bd.workers.dev",
+    val updateUrl: String = "https://janala.janala-bd.workers.dev",
     val voiceLang: String = "bn-BD",
 )
 

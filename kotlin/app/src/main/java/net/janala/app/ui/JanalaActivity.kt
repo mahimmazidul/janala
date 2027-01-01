@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -59,6 +60,7 @@ private sealed class Route {
     object Live : Route()
     object Servers : Route()
     object Downloads : Route()
+    object MyList : Route()
     object MyVideos : Route()
     object Settings : Route()
     data class Title(val key: String) : Route()
@@ -71,6 +73,7 @@ private val TABS = listOf(
     Tab(Route.Search, Icons.Filled.Search, "search"),
     Tab(Route.Live, AppIcons.LiveTv, "live"),
     Tab(Route.Downloads, AppIcons.Download, "downloads"),
+    Tab(Route.MyList, Icons.Filled.Favorite, "myList"),
     Tab(Route.Settings, Icons.Filled.Settings, "settings"),
 )
 
@@ -170,13 +173,13 @@ class JanalaActivity : ComponentActivity() {
         startActivity(intent)
     }
 
-    /** Android TV remote: ↑ ↓ changes channel while the Live TV tab is open. */
+    /** Android TV remote: Channel ↑/↓ (or single DPAD taps with no focus movement target) changes channel on Live TV. DPAD scrolling stays intact. */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (backStack.lastOrNull() is Route.Live && (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
+        if (backStack.lastOrNull() is Route.Live && (keyCode == KeyEvent.KEYCODE_CHANNEL_UP || keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN)) {
             val container = (application as JanalaApp).container
             val channels = container.live.groupedChannels().values.flatten().distinctBy { it.id }
             if (channels.isNotEmpty()) {
-                tvChannelIndex = (tvChannelIndex + (if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else channels.size - 1)) % channels.size
+                tvChannelIndex = (tvChannelIndex + (if (keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN) 1 else channels.size - 1)) % channels.size
                 val ch = channels[tvChannelIndex]
                 play(PlayRequest(ch.name, ch.url, 0, true, "live:${ch.id}"))
                 return true
@@ -217,7 +220,10 @@ class JanalaActivity : ComponentActivity() {
                         )
                         Route.Live -> LiveScreen(container, onPlay = { play(it) })
                         Route.Servers -> ServersScreen(container)
-                        Route.Downloads -> LibraryScreen(container, "downloads", onPlay = { play(it) })
+                        Route.MyList -> LibraryScreen(container, "list", onPlay = { play(it) },
+                            onOpenTitle = { navigate(Route.Title(it.key)) })
+                        Route.Downloads -> LibraryScreen(container, "downloads", onPlay = { play(it) },
+                            onMyVideos = { navigate(Route.MyVideos) })
                         Route.MyVideos -> LibraryScreen(container, "local", onPlay = { play(it) })
                         Route.Settings -> SettingsScreen(container, onReload = {})
                         is Route.Title -> TitleScreen(

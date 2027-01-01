@@ -33,53 +33,69 @@ object DirectoryClient {
     }
 
     fun communityServers(directoryUrl: String, appKey: String): List<DirServer> {
-        val base = directoryUrl.trimEnd('/')
-        val url = "$base/servers" + (if (appKey.isNotEmpty()) "?k=$appKey" else "")
-        return runCatching {
-            val arr = janalaJson.parseToJsonElement(getJson(url, 6_000))
-            val list = when (arr) {
-                is JsonArray -> arr
-                is JsonObject -> (arr["servers"] ?: arr["rows"]) as? JsonArray ?: return emptyList()
-                else -> return emptyList()
-            }
-            list.mapNotNull { e ->
-                val o = e as? JsonObject ?: return@mapNotNull null
-                val u = o["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                if (!isAllowedServerUrl(u)) return@mapNotNull null
-                val kind = o["kind"]?.jsonPrimitive?.contentOrNull ?: "autoindex"
-                val k = runCatching { ServerKind.valueOf(kind.uppercase()) }.getOrDefault(ServerKind.AUTOINDEX)
-                DirServer(
-                    id = o["id"]?.jsonPrimitive?.contentOrNull ?: serverIdFor(u),
-                    url = u, kind = k.name, name = o["name"]?.jsonPrimitive?.contentOrNull ?: baseName(u),
-                    roots = (o["roots"] as? JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull } ?: emptyList(),
-                    verified = o["verified"]?.jsonPrimitive?.contentOrNull == "true",
-                )
-            }
+        val headers = if (appKey.isNotEmpty()) mapOf("X-Janala-Key" to appKey) else emptyMap()
+        // Static catalog first (free, unlimited), directory API second.
+        val catalogRows = runCatching {
+            val text = getText("$CATALOG/v1/servers.json", timeoutMs = 6_000, deadlineMs = 12_000, maxBytes = 2 * 1024 * 1024, headers = headers).text
+            parseDirServers(janalaJson.parseToJsonElement(text))
         }.getOrDefault(emptyList())
+        if (catalogRows.isNotEmpty()) return catalogRows
+        val base = directoryUrl.trimEnd('/')
+        return runCatching {
+            val text = getText("$base/v1/servers", timeoutMs = 6_000, deadlineMs = 12_000, maxBytes = 4 * 1024 * 1024, headers = headers).text
+            parseDirServers(janalaJson.parseToJsonElement(text))
+        }.getOrDefault(emptyList())
+    }
+
+    private fun parseDirServers(rootEl: kotlinx.serialization.json.JsonElement): List<DirServer> {
+        val list = when (rootEl) {
+            is JsonArray -> rootEl
+            is JsonObject -> (rootEl["servers"] ?: rootEl["rows"]) as? JsonArray ?: return emptyList()
+            else -> return emptyList()
+        }
+        return list.mapNotNull { e ->
+            val o = e as? JsonObject ?: return@mapNotNull null
+            val u = o["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            if (!isAllowedServerUrl(u)) return@mapNotNull null
+            val kind = o["kind"]?.jsonPrimitive?.contentOrNull ?: "autoindex"
+            val k = runCatching { ServerKind.valueOf(kind.uppercase()) }.getOrDefault(ServerKind.AUTOINDEX)
+            DirServer(
+                id = o["id"]?.jsonPrimitive?.contentOrNull ?: serverIdFor(u),
+                url = u, kind = k.name, name = o["name"]?.jsonPrimitive?.contentOrNull ?: baseName(u),
+                roots = (o["roots"] as? JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull } ?: emptyList(),
+                verified = o["verified"]?.jsonPrimitive?.contentOrNull == "true",
+            )
+        }
     }
 
     fun catalogMeta(): Map<String, Meta> {
         return runCatching {
-            val text = getText("$CATALOG/meta.json", timeoutMs = 6_000, deadlineMs = 10_000, maxBytes = 2 * 1024 * 1024).text
-            val obj = janalaJson.parseToJsonElement(text).jsonObject
-            obj.entries.associate { (k, v) ->
-                val o = v as? JsonObject ?: return@associate k to Meta()
-                k to Meta(
+            val text = getText("$CATALOG/v1/search.json", timeoutMs = 8_000, deadlineMs = 20_000, maxBytes = 6 * 1024 * 1024).text
+            val rootObj = janalaJson.parseToJsonElement(text).jsonObject
+            val rows = (rootObj["rows"] as? JsonObject)?.get("all") as? JsonArray ?: return emptyMap()
+            val out = HashMap<String, Meta>(rows.size)
+            for (el in rows) {
+                val o = el as? JsonObject ?: continue
+                val rawId = o["id"]?.jsonPrimitive?.contentOrNull ?: continue
+                val decoded = runCatching { java.net.URLDecoder.decode(rawId, "UTF-8") }.getOrDefault(rawId)
+                // id format: janala:<type>:<titleKey>:<year>
+                val parts = decoded.split(":")
+                if (parts.size < 3 || parts[0] != "janala") continue
+                val keyPart = if (parts.size >= 4) parts.subList(2, parts.size - 1).joinToString(":") else parts[2]
+                if (keyPart.isBlank()) continue
+                val year = if (parts.size >= 4) parts.last().toIntOrNull() else null
+                out[keyPart] = Meta(
                     poster = o["poster"]?.jsonPrimitive?.contentOrNull,
-                    backdrop = o["backdrop"]?.jsonPrimitive?.contentOrNull,
-                    overview = o["overview"]?.jsonPrimitive?.contentOrNull,
-                    rating = o["rating"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull(),
-                    genres = (o["genres"] as? JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull } ?: emptyList(),
-                    cast = (o["cast"] as? JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull } ?: emptyList(),
-                    director = (o["director"] as? JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull } ?: emptyList(),
-                    trailer = o["trailer"]?.jsonPrimitive?.contentOrNull,
+                    title = o["name"]?.jsonPrimitive?.contentOrNull,
+                    year = year ?: o["releaseInfo"]?.jsonPrimitive?.contentOrNull?.toIntOrNull(),
                 )
             }
+            out
         }.getOrDefault(emptyMap())
     }
 
-    fun versionInfo(directoryUrl: String): VersionInfo? = runCatching {
-        val text = getText("${directoryUrl.trimEnd('/')}/app/version.json", timeoutMs = 5_000, deadlineMs = 8_000).text
+    fun versionInfo(updateUrl: String): VersionInfo? = runCatching {
+        val text = getText("${updateUrl.trimEnd('/')}/app/version.json", timeoutMs = 5_000, deadlineMs = 8_000).text
         val o = janalaJson.parseToJsonElement(text).jsonObject
         val and = o["android"] as? JsonObject
         VersionInfo(

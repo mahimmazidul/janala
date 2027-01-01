@@ -30,7 +30,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,10 +70,14 @@ fun PosterCard(title: Title, onClick: () -> Unit, onLongClick: () -> Unit = {}) 
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "press")
+    var focused by remember { mutableStateOf(false) }
+    var loadFailed by remember(title.key) { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .width(104.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .onFocusChanged { focused = it.isFocused }
+            .focusable(interactionSource = interaction)
             .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick),
     ) {
         Box(
@@ -77,15 +85,16 @@ fun PosterCard(title: Title, onClick: () -> Unit, onLongClick: () -> Unit = {}) 
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f) // reserved space: no shift while the poster loads
                 .clip(RoundedCornerShape(10.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp)),
+                .border(if (focused) 2.dp else 1.dp, if (focused) Brand else Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp)),
         ) {
             val poster = title.poster ?: title.posterCandidates.firstOrNull()
-            if (!poster.isNullOrBlank()) {
+            if (!poster.isNullOrBlank() && !loadFailed) {
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current).data(poster).crossfade(false).build(),
                     contentDescription = title.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxWidth(),
+                    onError = { loadFailed = true },
                 )
             } else {
                 Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {

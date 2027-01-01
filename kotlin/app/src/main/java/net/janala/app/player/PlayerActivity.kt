@@ -1,5 +1,5 @@
-// Native Media3 player: HLS / MKV / HEVC / AC3, subtitle and audio tracks, gestures, PiP,
-// chapters/intro markers, sleep timer, resume, and live server failover.
+// Native Media3 player: HLS / MKV / HEVC / AC3, subtitle and audio track pickers, gestures
+// (double-tap seek, vertical brightness), PiP, sleep timer, resume, and live server failover.
 package net.janala.app.player
 
 import android.content.Context
@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,9 +99,11 @@ class PlayerActivity : ComponentActivity() {
     private val stallGuard = StallGuard()
     private var sleepAt = 0L
     private var panelUrl: String? = null
+    @Volatile private var destroyed = false
 
     private val saveSpot = object : Runnable {
         override fun run() {
+            if (destroyed) return
             val p = player
             if (p != null && !request.isLive && request.videoKey.isNotBlank() && p.duration > 0) {
                 val app = application as JanalaApp
@@ -172,7 +176,12 @@ class PlayerActivity : ComponentActivity() {
             ).build())
             .build()
         player = exo
-        applyTrackPreferences(exo, settings.audioLangs, settings.subLangs, settings.subLang)
+        applyTrackPreferences(exo, settings.audioLangs.filterNot { it in settings.audioBlock },
+            settings.subLangs.filterNot { it in settings.subBlock }, settings.subLang)
+        exo.setPlaybackSpeed(settings.defaultSpeed.coerceIn(0.5f, 2f))
+        if (settings.defaultBrightness == "max") {
+            window.attributes = window.attributes.apply { screenBrightness = 1f }
+        }
 
         exo.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -211,6 +220,8 @@ class PlayerActivity : ComponentActivity() {
                     onBack = { finish() },
                     onSubs = { enabled -> exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled).build() },
+                    onAudio = { lang -> exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                        .setPreferredAudioLanguages(lang).build() },
                 )
             }
         }
@@ -253,6 +264,19 @@ class PlayerActivity : ComponentActivity() {
         val app = application as JanalaApp
         scope.launch {
             val id = request.videoKey.removePrefix("live:")
+            // Same channel on another server (grouped copies share a liveKey).
+            val alt = app.container.repo.channels.value.firstOrNull {
+                it.url != request.url &&
+                    (it.id == id || net.janala.app.domain.liveKey(it.name) == net.janala.app.domain.liveKey(request.title))
+            }
+            if (alt != null) {
+                request = request.copy(url = alt.url, videoKey = "live:${alt.id}")
+                panelUrl = alt.url.substringBeforeLast('/', alt.url)
+                player?.setMediaItem(buildMediaItem(alt.url))
+                player?.prepare()
+                stallGuard.opened(System.currentTimeMillis(), true)
+                return@launch
+            }
             if (panelUrl != null) {
                 runCatching {
                     val ch = fetchChannels(net.janala.app.data.ServerEntry(
@@ -290,13 +314,20 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        player?.pause()
+        if (!isInPictureInPictureMode) player?.pause()
     }
 
     override fun onDestroy() {
+        destroyed = true
+        val p = player
+        if (p != null && !request.isLive && request.videoKey.isNotBlank() && p.duration > 0) {
+            val app = application as JanalaApp
+            app.container.repo.saveSpot(net.janala.app.data.WatchProgress(
+                key = request.videoKey, title = request.title, positionMs = p.currentPosition,
+                durationMs = p.duration, updatedAt = System.currentTimeMillis()))
+        }
         ui.removeCallbacksAndMessages(null)
         scope.cancel()
-        saveSpot.run()
         player?.release()
         player = null
         super.onDestroy()
@@ -314,9 +345,11 @@ private fun PlayerSurface(
     onSpeed: (Float) -> Unit,
     onBack: () -> Unit,
     onSubs: (Boolean) -> Unit,
+    onAudio: (String) -> Unit,
 ) {
     val context = LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
+    var showAudio by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
     var subsOn by remember { mutableStateOf(true) }
     var hud by remember { mutableStateOf("") }
@@ -330,30 +363,7 @@ private fun PlayerSurface(
 
     DisposableEffect(Unit) { onDispose { hudTimer.removeCallbacksAndMessages(null) } }
 
-    Box(
-        Modifier.fillMaxSize().background(Color.Black)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onDoubleTap = { offset ->
-                        val delta = if (offset.x < size.width / 2) -10_000L else 10_000L
-                        exo.seekTo((exo.currentPosition + delta).coerceAtLeast(0))
-                        flash((if (delta < 0) "−10s" else "+10s") + " · " + formatTime(exo.currentPosition))
-                    },
-                )
-            }
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onVerticalDrag = { _, dragAmount ->
-                        brightness = (brightness - dragAmount / 400f).coerceIn(0.15f, 1f)
-                        (context as? ComponentActivity)?.window?.attributes?.let { attrs ->
-                            attrs.screenBrightness = brightness
-                            context.window.attributes = attrs
-                        }
-                        flash("Brightness ${(brightness * 100).toInt()}%")
-                    },
-                )
-            },
-    ) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -365,6 +375,36 @@ private fun PlayerSurface(
                     setPlayer(exo)
                 }
             },
+        )
+        // Gesture zones sit ABOVE PlayerView (its SurfaceView would swallow touches underneath),
+        // but only on the left/right thirds so the centre controls keep working.
+        Box(
+            Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.3f)
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures { _, dragAmount ->
+                        brightness = (brightness - dragAmount / 400f).coerceIn(0.15f, 1f)
+                        (context as? ComponentActivity)?.window?.attributes?.let { attrs ->
+                            attrs.screenBrightness = brightness
+                            context.window.attributes = attrs
+                        }
+                        flash("Brightness ${(brightness * 100).toInt()}%")
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(onDoubleTap = {
+                        exo.seekTo((exo.currentPosition - 10_000L).coerceAtLeast(0))
+                        flash("-10s \u00b7 " + formatTime(exo.currentPosition))
+                    })
+                },
+        )
+        Box(
+            Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.3f)
+                .pointerInput(Unit) {
+                    detectTapGestures(onDoubleTap = {
+                        exo.seekTo(exo.currentPosition + 10_000L)
+                        flash("+10s \u00b7 " + formatTime(exo.currentPosition))
+                    })
+                },
         )
         Column(
             Modifier.align(Alignment.TopStart).padding(12.dp)
@@ -386,8 +426,11 @@ private fun PlayerSurface(
                 .background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 14.dp, vertical = 8.dp))
         }
         Row(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-            FilterChip(selected = showMenu, onClick = { showMenu = !showMenu; showSleep = false },
-                label = { Text("Speed / Audio") })
+            FilterChip(selected = showMenu, onClick = { showMenu = !showMenu; showSleep = false; showAudio = false },
+                label = { Text("Speed") })
+            Spacer(Modifier.width(6.dp))
+            FilterChip(selected = showAudio, onClick = { showAudio = !showAudio; showMenu = false; showSleep = false },
+                label = { Text("Audio") })
             Spacer(Modifier.width(6.dp))
             FilterChip(selected = showSleep, onClick = { showSleep = !showSleep; showMenu = false },
                 label = { Text("Sleep") })
@@ -402,6 +445,15 @@ private fun PlayerSurface(
                 listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { rate ->
                     FilterChip(selected = kotlin.math.abs(exo.playbackParameters.speed - rate) < 0.01f,
                         onClick = { onSpeed(rate) }, label = { Text(rate.toString()) })
+                }
+            }
+        }
+        if (showAudio) {
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("ben" to "বাংলা", "eng" to "English", "hin" to "हिन्दी").forEach { (code, label) ->
+                    FilterChip(selected = false, onClick = { onAudio(code); showAudio = false },
+                        label = { Text(label) })
                 }
             }
         }

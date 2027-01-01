@@ -42,17 +42,23 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import net.janala.app.data.AppContainer
 import net.janala.app.data.Channel
@@ -62,6 +68,7 @@ import net.janala.app.data.Resolved
 import net.janala.app.data.ServerEntry
 import net.janala.app.data.WatchProgress
 import net.janala.app.domain.I18n
+import net.janala.app.domain.HOME_ROWS
 import net.janala.app.domain.buildRows
 import net.janala.app.domain.liveCatLabel
 import net.janala.app.domain.searchTitles
@@ -87,7 +94,10 @@ fun HomeScreen(
     val s by container.repo.settings.collectAsState()
     val bn = s.lang == "bn"
 
-    val rows = remember(titles, s.pinRows) { buildRows(titles, s.pinRows) }
+    val heroScope = rememberCoroutineScope()
+    val rows by produceState(emptyMap<String, List<net.janala.app.data.Title>>(), titles, s.pinRows) {
+        value = withContext(Dispatchers.Default) { buildRows(titles, s.pinRows) }
+    }
     val heroSpot = watch.firstOrNull { !it.isLive }
     val heroTitle = titles.firstOrNull()
 
@@ -109,8 +119,20 @@ fun HomeScreen(
                         style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = {
-                        if (heroSpot != null) {
-                            onPlay(PlayRequest(heroSpot.title, "", heroSpot.positionMs, false, heroSpot.key))
+                        val spot = heroSpot
+                        if (spot != null) {
+                            val match = titles.firstOrNull { it.key == spot.key }
+                            if (match != null) {
+                                heroScope.launch {
+                                    val src = container.repo.bestSource(match.sources)
+                                    val res = src?.let { runCatching { container.repo.resolve(it) }.getOrNull() }
+                                    val f = res?.files?.firstOrNull() ?: res?.episodes?.firstOrNull()?.files?.firstOrNull()
+                                    if (f != null) onPlay(PlayRequest(spot.title, f.url, spot.positionMs, false, spot.key, f.subs))
+                                    else onOpenTitle(match)
+                                }
+                            } else if (heroTitle != null) {
+                                onOpenTitle(heroTitle)
+                            }
                         } else if (heroTitle != null) {
                             onOpenTitle(heroTitle)
                         }
@@ -168,7 +190,9 @@ fun SearchScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 12.dp)) {
             quick.take(4).forEach { q -> FilterChip(selected = query == q, onClick = { query = q }, label = { Text(q, style = MaterialTheme.typography.bodySmall) }) }
         }
-        val results = remember(query, titles) { searchTitles(titles, query, 160) }
+        val results by produceState(emptyList<net.janala.app.data.Title>(), query, titles) {
+            value = withContext(Dispatchers.Default) { searchTitles(titles, query, 160) }
+        }
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
             items(results, key = { it.key }) { t ->
                 Row(
@@ -238,6 +262,15 @@ fun TitleScreen(
                 }
             }
         }
+        val trailerUrl = t.meta?.trailer
+        if (!trailerUrl.isNullOrBlank()) {
+            item {
+                val ctx = LocalContext.current
+                androidx.compose.material3.TextButton(onClick = {
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trailerUrl))) }
+                }) { Text(tr(container, "trailer")) }
+            }
+        }
         item { SectionHeader(tr(container, "files")) }
         val files = resolved?.files.orEmpty() + resolved?.episodes?.flatMap { it.files }.orEmpty()
         if (files.isEmpty()) {
@@ -280,13 +313,12 @@ fun LiveScreen(
     val healthy by container.live.healthyIds.collectAsState()
     val groups = remember(allChannels, healthy) { container.live.groupedChannels() }
     val s by container.repo.settings.collectAsState()
-    var cat by remember { mutableStateOf("") }
+    var cat by remember { mutableStateOf("") } // stable category id; "" = All (never a translated label)
     val allLabel = tr(container, "all")
-    val effectiveCat = if (cat.isEmpty() || (cat != allLabel && !groups.containsKey(cat))) {
-        groups.keys.firstOrNull() ?: allLabel
-    } else cat
-    val cats = remember(groups, allLabel) { listOf(allLabel) + groups.keys.sortedBy { net.janala.app.domain.liveCatRank(it) } }
-    val channels = groups[effectiveCat].orEmpty() + if (effectiveCat == allLabel) groups.values.flatten().distinctBy { it.id } else emptyList()
+    val effectiveCat = if (cat.isEmpty() || !groups.containsKey(cat)) "" else cat
+    val cats = remember(groups) { listOf("") + groups.keys.sortedBy { net.janala.app.domain.liveCatRank(it) } }
+    val channels = if (effectiveCat.isEmpty()) groups.values.flatten().distinctBy { it.id }
+        else groups[effectiveCat].orEmpty()
 
     Column(Modifier.fillMaxSize()) {
         androidx.compose.foundation.lazy.LazyRow(
@@ -295,7 +327,7 @@ fun LiveScreen(
         ) {
             items(cats) { c ->
                 FilterChip(selected = effectiveCat == c, onClick = { cat = c },
-                    label = { Text(if (s.lang == "bn") liveCatLabel(c, true) else c, style = MaterialTheme.typography.bodySmall) })
+                    label = { Text(if (c.isEmpty()) allLabel else if (s.lang == "bn") liveCatLabel(c, true) else c, style = MaterialTheme.typography.bodySmall) })
             }
         }
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -370,12 +402,19 @@ private fun ServerRow(s: ServerEntry, container: AppContainer) {
             Text("${s.url} · ${s.kind.name.lowercase()}" + if (s.reachable) " · ${tr(container, "working")}" else "",
                 style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        val favs = container.repo.settings.collectAsState().value.favServers
+        IconButton(onClick = {
+            container.repo.updateSettings { st ->
+                st.copy(favServers = if (s.id in st.favServers) st.favServers - s.id else st.favServers + s.id)
+            }
+        }) { Text(if (s.id in favs) "★" else "☆", color = if (s.id in favs) Brand400 else Muted) }
+        IconButton(onClick = { container.repo.removeServer(s.id) }) { Text("✕", color = Brand400) }
         Switch(checked = s.enabled, onCheckedChange = { container.repo.setServerEnabled(s.id, it) })
     }
 }
 
 @Composable
-fun LibraryScreen(container: AppContainer, mode: String, onPlay: (PlayRequest) -> Unit) {
+fun LibraryScreen(container: AppContainer, mode: String, onPlay: (PlayRequest) -> Unit, onOpenTitle: (net.janala.app.data.Title) -> Unit = {}, onMyVideos: () -> Unit = {}) {
     val titles by container.repo.titles.collectAsState()
     val my by container.repo.myList.collectAsState()
     val downloads by container.downloads.downloads.collectAsState()
@@ -383,8 +422,18 @@ fun LibraryScreen(container: AppContainer, mode: String, onPlay: (PlayRequest) -
     LaunchedEffect(mode) { container.downloads.refresh() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         when (mode) {
-            "list" -> items(titles.filter { it.key in my }) { PosterCard(it, onClick = {}) }
-            "downloads" -> items(downloads) { d ->
+            "list" -> {
+                val mine = titles.filter { it.key in my }
+                if (mine.isEmpty()) item { Text(tr(container, "empty"), color = Muted, modifier = Modifier.padding(16.dp)) }
+                items(mine.chunked(3)) { row ->
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { PosterCard(it, onClick = { onOpenTitle(it) }) }
+                    }
+                }
+            }
+            "downloads" -> {
+                item { androidx.compose.material3.TextButton(onClick = onMyVideos) { Text(tr(container, "myVideos")) } }
+                items(downloads) { d ->
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(d.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -397,6 +446,7 @@ fun LibraryScreen(container: AppContainer, mode: String, onPlay: (PlayRequest) -
                             Icon(Icons.Filled.PlayArrow, null)
                         }
                     }
+                }
                 }
             }
             else -> items(local) { v ->
@@ -436,7 +486,70 @@ fun SettingsScreen(container: AppContainer, onReload: () -> Unit) {
         item { SectionHeader(tr(container, "privacy")) }
         item { ToggleRow(tr(container, "shareServers"), s.shareServers) { container.repo.updateSettings { x -> x.copy(shareServers = it) } } }
         item { ToggleRow(tr(container, "hideCam"), s.hideCam) { container.repo.updateSettings { x -> x.copy(hideCam = it) } } }
+        item { ToggleRow(tr(container, "shareStats"), s.shareStats) { container.repo.updateSettings { x -> x.copy(shareStats = it) } } }
+        item { ToggleRow(tr(container, "shareProblems"), s.shareProblems) { container.repo.updateSettings { x -> x.copy(shareProblems = it) } } }
+        item { ToggleRow(tr(container, "bgTrailer"), s.bgTrailer) { container.repo.updateSettings { x -> x.copy(bgTrailer = it) } } }
+        item { SectionHeader(tr(container, "subLang")) }
+        item {
+            Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("auto" to "Auto", "off" to "Off", "ben" to "বাংলা", "eng" to "English").forEach { (code, label) ->
+                    FilterChip(selected = s.subLang == code, onClick = { container.repo.updateSettings { it.copy(subLang = code) } },
+                        label = { Text(label, style = MaterialTheme.typography.bodySmall) })
+                }
+            }
+        }
+        item { SectionHeader(tr(container, "defaultSpeed")) }
+        item {
+            Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0.5f, 0.75f, 1f, 1.5f, 2f).forEach { sp ->
+                    FilterChip(selected = s.defaultSpeed == sp, onClick = { container.repo.updateSettings { it.copy(defaultSpeed = sp) } },
+                        label = { Text(if (sp == 1f) "1×" else "${sp}×", style = MaterialTheme.typography.bodySmall) })
+                }
+            }
+        }
+        item { SectionHeader(tr(container, "defaultBrightness")) }
+        item {
+            Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("system" to "System", "max" to "Max").forEach { (code, label) ->
+                    FilterChip(selected = s.defaultBrightness == code, onClick = { container.repo.updateSettings { it.copy(defaultBrightness = code) } },
+                        label = { Text(label, style = MaterialTheme.typography.bodySmall) })
+                }
+            }
+        }
+        item { SectionHeader(tr(container, "voiceLang")) }
+        item {
+            Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("bn-BD" to "বাংলা", "en-US" to "English", "hi-IN" to "हिन्दी").forEach { (code, label) ->
+                    FilterChip(selected = s.voiceLang == code, onClick = { container.repo.updateSettings { it.copy(voiceLang = code) } },
+                        label = { Text(label, style = MaterialTheme.typography.bodySmall) })
+                }
+            }
+        }
         item { ToggleRow("Intro / background sound", s.introSound) { container.repo.updateSettings { x -> x.copy(introSound = it) } } }
+        item { SectionHeader(tr(container, "audioLang")) }
+        item {
+            Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("ben" to "বাংলা", "eng" to "English", "hin" to "हिन्दी").forEach { (code, label) ->
+                    FilterChip(selected = code in s.audioLangs, onClick = {
+                        container.repo.updateSettings { it.copy(audioLangs = if (code in it.audioLangs) it.audioLangs - code else it.audioLangs + code) }
+                    }, label = { Text(label, style = MaterialTheme.typography.bodySmall) })
+                }
+            }
+        }
+        item { SectionHeader("Pinned home rows") }
+        item {
+            Column(Modifier.padding(horizontal = 14.dp)) {
+                HOME_ROWS.chunked(3).forEach { chunk ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                        chunk.forEach { row ->
+                            FilterChip(selected = row in s.pinRows, onClick = {
+                                container.repo.updateSettings { it.copy(pinRows = if (row in it.pinRows) it.pinRows - row else it.pinRows + row) }
+                            }, label = { Text(row, style = MaterialTheme.typography.bodySmall) })
+                        }
+                    }
+                }
+            }
+        }
         item { SectionHeader(tr(container, "backup")) }
         item {
             Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

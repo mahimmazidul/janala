@@ -22,6 +22,11 @@ object I18n {
         "onboardingTitle" to "Every BDIX movie & live TV in one window",
         "onboardingText" to "Janala finds the servers your ISP can reach. Free, private, no ads.",
         "getStarted" to "Get started", "pause" to "Pause", "liveBadge" to "LIVE",
+        "shareServers" to "Share servers anonymously", "shareStats" to "Share anonymous statistics",
+        "shareProblems" to "Automatic problem reports", "introSound" to "Intro / background sound",
+        "subLang" to "Subtitle language", "audioLang" to "Audio language", "voiceLang" to "Voice search language",
+        "defaultSpeed" to "Default speed", "defaultBrightness" to "Starting brightness",
+        "bgTrailer" to "Background trailers", "deleteServer" to "Delete server", "empty" to "Nothing here yet",
     )
     private val BN = mapOf(
         "home" to "হোম", "search" to "খুঁজুন", "live" to "লাইভ টিভি", "downloads" to "ডাউনলোড",
@@ -44,6 +49,11 @@ object I18n {
         "onboardingTitle" to "সব BDIX মুভি আর লাইভ টিভি এক জানালায়",
         "onboardingText" to "আপনার ISP-তে যেসব সার্ভার কাজ করে জানালা নিজে খুঁজে নেয়। ফ্রি, ব্যক্তিগত, বিজ্ঞাপন নেই।",
         "getStarted" to "শুরু করুন", "pause" to "থামান", "liveBadge" to "লাইভ",
+        "shareServers" to "বেনামে সার্ভার শেয়ার করুন", "shareStats" to "বেনামে পরিসংখ্যান শেয়ার করুন",
+        "shareProblems" to "অটো সমস্যা রিপোর্ট", "introSound" to "ইন্ট্রো / ব্যাকগ্রাউন্ড শব্দ",
+        "subLang" to "সাবটাইটেলের ভাষা", "audioLang" to "অডিওর ভাষা", "voiceLang" to "ভয়েস সার্চের ভাষা",
+        "defaultSpeed" to "ডিফল্ট গতি", "defaultBrightness" to "শুরুর উজ্জ্বলতা",
+        "bgTrailer" to "ব্যাকগ্রাউন্ড ট্রেইলার", "deleteServer" to "সার্ভার মুছুন", "empty" to "এখানে এখনো কিছু নেই",
     )
 
     fun t(key: String, bn: Boolean): String = (if (bn) BN[key] ?: EN[key] else EN[key]) ?: key

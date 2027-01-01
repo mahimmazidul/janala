@@ -14,7 +14,7 @@ class Updater(private val context: Context, private val repo: CatalogRepository)
     private val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
 
     fun check(): VersionInfo? {
-        val info = DirectoryClient.versionInfo(repo.settings.value.directoryUrl)
+        val info = DirectoryClient.versionInfo(repo.settings.value.updateUrl)
         repo._version.value = info
         return info
     }
