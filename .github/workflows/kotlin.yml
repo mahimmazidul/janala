@@ -55,14 +55,14 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" "$HOME/Android/Sdk/build-tools" -name apksigner 2>/dev/null | sort -V | tail -1)
           echo "Using apksigner: $APKSIGNER"
           echo "Built APK signature:"
-          "$APKSIGNER" verify --print-certs Janala-Kotlin-Android.apk | grep -E 'Signer #1 certificate (DN|SHA-256 digest)'
+          "$APKSIGNER" verify --print-certs Janala-Kotlin-Android.apk 2>/dev/null | grep -E 'certificate (DN|SHA-256 digest)'
           if [ -n "$ANDROID_KEYSTORE_B64" ]; then
             # Compare with the currently released Janala APK: identical certificate = installs as an update.
             curl -fsSL --max-time 60 -o official.apk \
               https://github.com/shamim0183/janala/releases/download/beta/Janala-Android.apk || true
             if [ -f official.apk ]; then
-              A=$("$APKSIGNER" verify --print-certs Janala-Kotlin-Android.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}')
-              B=$("$APKSIGNER" verify --print-certs official.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+              A=$("$APKSIGNER" verify --print-certs Janala-Kotlin-Android.apk 2>/dev/null | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+              B=$("$APKSIGNER" verify --print-certs official.apk 2>/dev/null | grep -m1 'SHA-256 digest' | awk '{print $NF}')
               if [ -n "$A" ] && [ "$A" = "$B" ]; then
                 echo "✅ Signature matches released Janala — APK is updatable."
               else
