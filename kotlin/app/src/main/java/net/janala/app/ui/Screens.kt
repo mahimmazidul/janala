@@ -42,7 +42,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -95,8 +94,9 @@ fun HomeScreen(
     val bn = s.lang == "bn"
 
     val heroScope = rememberCoroutineScope()
-    val rows by produceState(emptyMap<String, List<net.janala.app.data.Title>>(), titles, s.pinRows) {
-        value = withContext(Dispatchers.Default) { buildRows(titles, s.pinRows) }
+    var rows by remember { mutableStateOf(emptyMap<String, List<net.janala.app.data.Title>>()) }
+    LaunchedEffect(titles, s.pinRows) {
+        rows = withContext(Dispatchers.Default) { buildRows(titles, s.pinRows) }
     }
     val heroSpot = watch.firstOrNull { !it.isLive }
     val heroTitle = titles.firstOrNull()
@@ -190,8 +190,9 @@ fun SearchScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 12.dp)) {
             quick.take(4).forEach { q -> FilterChip(selected = query == q, onClick = { query = q }, label = { Text(q, style = MaterialTheme.typography.bodySmall) }) }
         }
-        val results by produceState(emptyList<net.janala.app.data.Title>(), query, titles) {
-            value = withContext(Dispatchers.Default) { searchTitles(titles, query, 160) }
+        var results by remember { mutableStateOf(emptyList<net.janala.app.data.Title>()) }
+        LaunchedEffect(query, titles) {
+            results = withContext(Dispatchers.Default) { searchTitles(titles, query, 160) }
         }
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
             items(results, key = { it.key }) { t ->

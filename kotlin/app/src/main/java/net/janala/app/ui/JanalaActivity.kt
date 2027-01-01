@@ -2,6 +2,7 @@
 package net.janala.app.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -40,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -81,6 +83,7 @@ class JanalaActivity : ComponentActivity() {
     private val backStack = mutableStateListOf<Route>(Route.Home)
     private var voiceQuery by mutableStateOf("")
     private lateinit var voiceLauncher: ActivityResultLauncher<Intent>
+    private lateinit var permissionLauncher: ActivityResultLauncher<Array<String>>
     private var tvChannelIndex by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -95,6 +98,12 @@ class JanalaActivity : ComponentActivity() {
                     voiceQuery = heard
                     navigate(Route.Search)
                 }
+            }
+        }
+
+        permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            if (results[Manifest.permission.RECORD_AUDIO] == true) {
+                startVoice((application as JanalaApp).container)
             }
         }
 
@@ -140,7 +149,7 @@ class JanalaActivity : ComponentActivity() {
     private fun startVoice(container: AppContainer) {
         val s = container.repo.settings.value
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 71)
+            permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
             return
         }
         val lang = s.voiceLang.ifEmpty { "bn-BD" }
@@ -153,13 +162,7 @@ class JanalaActivity : ComponentActivity() {
         runCatching { voiceLauncher.launch(intent) }
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 71 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            startVoice((application as JanalaApp).container)
-        }
-    }
-
+    @SuppressLint("UnsafeOptInUsageError")
     private fun play(req: PlayRequest) {
         val intent = Intent(this, PlayerActivity::class.java).apply {
             putExtra("title", req.title)
@@ -193,7 +196,7 @@ class JanalaActivity : ComponentActivity() {
         val route = backStack.lastOrNull() ?: Route.Home
         val s by container.repo.settings.collectAsState()
         val bn = s.lang == "bn"
-        var showOnboarding by mutableStateOf(!s.onboarded)
+        var showOnboarding by remember { mutableStateOf(!s.onboarded) }
 
         androidx.compose.foundation.layout.Column(
             modifier = Modifier
