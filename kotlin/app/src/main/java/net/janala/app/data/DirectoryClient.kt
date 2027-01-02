@@ -68,6 +68,13 @@ object DirectoryClient {
         }
     }
 
+    /** search.json ids are "janala:" + titleKey ("type:slug:year"); return that titleKey. */
+    fun metaKeyFromId(decoded: String): String? {
+        if (!decoded.startsWith("janala:")) return null
+        val key = decoded.removePrefix("janala:")
+        return key.takeIf { it.contains(':') && it.isNotBlank() }
+    }
+
     fun catalogMeta(): Map<String, Meta> {
         return runCatching {
             val text = getText("$CATALOG/v1/search.json", timeoutMs = 8_000, deadlineMs = 20_000, maxBytes = 6 * 1024 * 1024).text
@@ -78,13 +85,10 @@ object DirectoryClient {
                 val o = el as? JsonObject ?: continue
                 val rawId = o["id"]?.jsonPrimitive?.contentOrNull ?: continue
                 val decoded = runCatching { java.net.URLDecoder.decode(rawId, "UTF-8") }.getOrDefault(rawId)
-                // id format: janala:<type>:<titleKey>:<year>
-                val parts = decoded.split(":")
-                if (parts.size < 3 || parts[0] != "janala") continue
-                val keyPart = if (parts.size >= 4) parts.subList(2, parts.size - 1).joinToString(":") else parts[2]
-                if (keyPart.isBlank()) continue
-                val year = if (parts.size >= 4) parts.last().toIntOrNull() else null
-                out[keyPart] = Meta(
+                // id format: janala:<type>:<slug>:<year> -- the part after "janala:" IS the titleKey.
+                val fullKey = metaKeyFromId(decoded) ?: continue
+                val year = fullKey.substringAfterLast(':').toIntOrNull()
+                out[fullKey] = Meta(
                     poster = o["poster"]?.jsonPrimitive?.contentOrNull,
                     title = o["name"]?.jsonPrimitive?.contentOrNull,
                     year = year ?: o["releaseInfo"]?.jsonPrimitive?.contentOrNull?.toIntOrNull(),

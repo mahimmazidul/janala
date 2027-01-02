@@ -57,6 +57,7 @@ class CatalogRepository(val context: Context) {
 
     private val items = ArrayList<RawItem>(store.cachedItems)
     private val metaCache = LruCache<String, Meta>(4000)
+    private var metasFetched = false
     private val resolvedCache = LruCache<String, Resolved>(300)
     private var bootstrapJob: Job? = null
     private var scanJob: Job? = null
@@ -133,21 +134,28 @@ class CatalogRepository(val context: Context) {
             }
         }
 
-        // Probe bundled known servers on this ISP (only when we haven't done it recently).
-        val last = store.get<Long>("last_discovery") ?: 0L
-        if (System.currentTimeMillis() - last > 3 * 24 * 3600_000L) {
-            val known = DirectoryClient.knownServers(context)
-            val candidates = known.filter { isAllowedServerUrl(normalizeOrNull(it.u)) }
-                .map { normalizeOrNull(it.u) }
-                .filter { _servers.value.none { s -> s.url == it } }
-                .distinct().take(400)
-            _progress.value = Progress(0, candidates.size, "Finding servers on your ISP…")
-            probeAll(candidates)
-            store.put("last_discovery", System.currentTimeMillis())
+        _version.value = DirectoryClient.versionInfo(_settings.value.updateUrl)
+
+        // Probe bundled known servers in the BACKGROUND (only when we haven't done it recently):
+        // probing 400 hosts must never block scanning servers we already have -- Home fills
+        // dynamically from real scans first; newly discovered servers are scanned afterwards.
+        val probeJob = scope.launch {
+            val last = store.get<Long>("last_discovery") ?: 0L
+            if (System.currentTimeMillis() - last > 3 * 24 * 3600_000L) {
+                val known = DirectoryClient.knownServers(context)
+                val candidates = known.filter { isAllowedServerUrl(normalizeOrNull(it.u)) }
+                    .map { normalizeOrNull(it.u) }
+                    .filter { _servers.value.none { s -> s.url == it } }
+                    .distinct().take(400)
+                _progress.value = Progress(0, candidates.size, "Finding servers on your ISP…")
+                probeAll(candidates)
+                store.put("last_discovery", System.currentTimeMillis())
+            }
         }
 
-        _version.value = DirectoryClient.versionInfo(_settings.value.updateUrl)
-        scanAll(force = false)
+        scanAll(force = false)?.join()
+        probeJob.join()
+        scanAll(force = false)?.join()
     }
 
     private fun normalizeOrNull(s: String): String = runCatching { normalizeUrl(s) }.getOrDefault("")
@@ -222,6 +230,7 @@ class CatalogRepository(val context: Context) {
         val now = System.currentTimeMillis()
         val limit = when (_settings.value.tvLimit) { "fast" -> 800; "more" -> 2500; else -> 0 }
         var count = 0
+        var lastRebuildMs = 0L
         val onItem: suspend (RawItem) -> Unit = onItem@{ item ->
             if (_settings.value.hideCam && isCamItem(item.title, item.ref, item.tags)) return@onItem
             synchronized(items) {
@@ -229,7 +238,9 @@ class CatalogRepository(val context: Context) {
                 while (items.size > MAX_ITEMS) items.removeAt(0)
             }
             count++
-            if (count % 250 == 0) {
+            val nowMs = System.currentTimeMillis()
+            if (nowMs - lastRebuildMs > 3_000) {
+                lastRebuildMs = nowMs
                 rebuildCatalog(false)
                 _progress.value = Progress(label = "${entry.name}: $count titles")
             }
@@ -263,7 +274,8 @@ class CatalogRepository(val context: Context) {
 
     fun rebuildCatalog(withMeta: Boolean = false) {
         val snapshot = synchronized(items) { items.toList() }
-        val metas = if (withMeta) {
+        val metas = if (withMeta && !metasFetched) {
+            metasFetched = true
             runCatching { DirectoryClient.catalogMeta() }.getOrDefault(emptyMap()).also {
                 for ((k, v) in it) metaCache.put(k, v)
             }

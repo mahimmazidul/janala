@@ -79,4 +79,16 @@ class JanalaCoreTest {
         assertEquals(2, c.next(LiveFail.STALL, 0))
         assertEquals(null, c.next(LiveFail.STALL, 0))
     }
+
+    @Test fun catalogMetaKeyMatchesTitleKey() {
+        assertEquals(
+            titleKey("Less Than Evil", 2018, "series"),
+            net.janala.app.data.DirectoryClient.metaKeyFromId("janala:series:lessthanevil:2018"),
+        )
+        assertEquals(
+            titleKey("The Dark Knight", 2008, "movie"),
+            net.janala.app.data.DirectoryClient.metaKeyFromId("janala:movie:darkknight:2008"),
+        )
+        assertEquals(null, net.janala.app.data.DirectoryClient.metaKeyFromId("bogus"))
+    }
 }

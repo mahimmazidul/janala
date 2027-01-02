@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -48,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
 import android.net.Uri
@@ -100,6 +103,24 @@ fun HomeScreen(
     }
     val heroSpot = watch.firstOrNull { !it.isLive }
     val heroTitle = titles.firstOrNull()
+    // Dynamic hero: rotate featured titles with real artwork every 6s (unless resuming a spot).
+    val featured = remember(titles) {
+        titles.filter { !it.poster.isNullOrBlank() || !it.meta?.backdrop.isNullOrBlank() }.take(5)
+    }
+    var heroIdx by remember { mutableStateOf(0) }
+    LaunchedEffect(featured) {
+        if (featured.size > 1) {
+            while (true) {
+                kotlinx.coroutines.delay(6_000)
+                heroIdx = (heroIdx + 1) % featured.size
+            }
+        }
+    }
+    val heroDisplay = if (heroSpot != null) {
+        titles.firstOrNull { it.key == heroSpot.key }
+    } else {
+        featured.getOrNull(heroIdx % featured.size.coerceAtLeast(1)) ?: heroTitle
+    }
 
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -108,12 +129,19 @@ fun HomeScreen(
                     .clip(RoundedCornerShape(16.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF3A1422), Color(0xFF151019)))),
             ) {
+                val heroImg = heroDisplay?.meta?.backdrop ?: heroDisplay?.poster
+                if (!heroImg.isNullOrBlank()) {
+                    androidx.compose.animation.Crossfade(targetState = heroImg, label = "hero") { url ->
+                        AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize())
+                    }
+                }
                 Box(Modifier.fillMaxWidth().height(196.dp).background(
                     Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF07070A)))
                 ))
                 Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
-                    Text(tr(container, "continue"), color = Brand400, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                    Text(heroSpot?.title ?: heroTitle?.title ?: tr(container, "onboardingTitle"),
+                    Text(if (heroSpot != null) tr(container, "continue") else tr(container, "trending"), color = Brand400, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                    Text(heroSpot?.title ?: heroDisplay?.title ?: heroTitle?.title ?: tr(container, "onboardingTitle"),
                         style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(heroSpot?.let { formatTime(it.positionMs) + " / " + formatTime(it.durationMs) } ?: tr(container, "discovering"),
                         style = MaterialTheme.typography.bodySmall)
@@ -133,8 +161,8 @@ fun HomeScreen(
                             } else if (heroTitle != null) {
                                 onOpenTitle(heroTitle)
                             }
-                        } else if (heroTitle != null) {
-                            onOpenTitle(heroTitle)
+                        } else if (heroDisplay != null) {
+                            onOpenTitle(heroDisplay)
                         }
                     }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
                         Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
@@ -200,7 +228,16 @@ fun SearchScreen(
                     modifier = Modifier.fillMaxWidth().clickable { onOpenTitle(t) }.padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(40.dp, 56.dp).clip(RoundedCornerShape(6.dp)).background(Ink800))
+                    var thumbFailed by remember(t.key) { mutableStateOf(false) }
+                    val thumb = t.poster ?: t.meta?.poster ?: t.posterCandidates.firstOrNull()
+                    Box(Modifier.size(40.dp, 56.dp).clip(RoundedCornerShape(6.dp)).background(Ink800), contentAlignment = Alignment.Center) {
+                        if (!thumb.isNullOrBlank() && !thumbFailed) {
+                            AsyncImage(model = thumb, contentDescription = t.title, contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(), onError = { thumbFailed = true })
+                        } else {
+                            Text(t.title.take(2).uppercase(), color = Brand400, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -241,6 +278,11 @@ fun TitleScreen(
             Box(Modifier.fillMaxWidth().height(220.dp).background(
                 Brush.linearGradient(listOf(Color(0xFF3A1422), Ink950))
             )) {
+                val backdrop = t.meta?.backdrop ?: t.poster
+                if (!backdrop.isNullOrBlank()) {
+                    AsyncImage(model = backdrop, contentDescription = t.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Ink950))))
+                }
                 IconButton(onClick = onBack, modifier = Modifier.padding(8.dp)) {
                     Icon(Icons.Filled.Close, contentDescription = "Back")
                 }
@@ -257,7 +299,7 @@ fun TitleScreen(
                         }
                         Button(onClick = { container.repo.toggleMyList(t.key) },
                             colors = ButtonDefaults.buttonColors(containerColor = Ink700)) {
-                            Icon(if (inList) Icons.Filled.Check else AppIcons.Download, null)
+                            Icon(Icons.Filled.Favorite, null, tint = if (inList) Brand400 else Color.White)
                         }
                     }
                 }
@@ -339,9 +381,15 @@ fun LiveScreen(
                     colors = CardDefaults.cardColors(containerColor = Ink850),
                 ) {
                     Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        var logoFailed by remember(ch.id) { mutableStateOf(false) }
                         Box(Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)).background(Brand.copy(alpha = 0.25f)),
                             contentAlignment = Alignment.Center) {
-                            Text(ch.name.take(2).uppercase(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                            if (!ch.logo.isNullOrBlank() && !logoFailed) {
+                                AsyncImage(model = ch.logo, contentDescription = ch.name, contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(), onError = { logoFailed = true })
+                            } else {
+                                Text(ch.name.take(2).uppercase(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
@@ -408,8 +456,8 @@ private fun ServerRow(s: ServerEntry, container: AppContainer) {
             container.repo.updateSettings { st ->
                 st.copy(favServers = if (s.id in st.favServers) st.favServers - s.id else st.favServers + s.id)
             }
-        }) { Text(if (s.id in favs) "★" else "☆", color = if (s.id in favs) Brand400 else Muted) }
-        IconButton(onClick = { container.repo.removeServer(s.id) }) { Text("✕", color = Brand400) }
+        }) { Icon(Icons.Filled.Favorite, "Favourite", tint = if (s.id in favs) Brand400 else Muted) }
+        IconButton(onClick = { container.repo.removeServer(s.id) }) { Icon(Icons.Filled.Close, "Delete", tint = Brand400) }
         Switch(checked = s.enabled, onCheckedChange = { container.repo.setServerEnabled(s.id, it) })
     }
 }
